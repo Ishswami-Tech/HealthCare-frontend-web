@@ -15,6 +15,7 @@ import {
   serverPaging,
   type TbdOption,
 } from "@/components/tbd";
+import { LibraryLanguageSwitcher } from "./LibraryLanguageSwitcher";
 import { cn } from "@/lib/utils";
 import { BookVisitCard, LIBRARY_FOCUS, LIBRARY_GRID, LibraryCover, LibraryError } from "./LibraryBits";
 import { BOOK_VIDEO_VISIT_HREF, LIBRARY_HREF, type LibraryCardItem } from "./library.logic";
@@ -125,6 +126,7 @@ export function LibraryTopicView({
         backLabel="Health Library"
         title={title}
         {...(state === "ready" && description ? { description } : {})}
+        actions={<LibraryLanguageSwitcher />}
       />
 
       {topics.length > 1 ? (
