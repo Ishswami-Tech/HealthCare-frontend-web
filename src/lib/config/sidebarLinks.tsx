@@ -34,7 +34,8 @@ import {
   UserPlus,
   Banknote,
   LifeBuoy,
-  ToggleRight
+  ToggleRight,
+  BookOpen
 } from "lucide-react";
 
 import { Permission } from "@/types/rbac.types";
@@ -73,6 +74,7 @@ export const sidebarLinksByRole: Record<string, SidebarLink[]> = {
     { title: "Inventory", href: "/clinic-admin/inventory", icon: Boxes, permission: Permission.MANAGE_INVENTORY },
     { title: "Queue", href: "/queue", icon: Activity, permission: Permission.VIEW_QUEUE },
     { title: "Check-in log", href: "/clinic-admin/check-ins", icon: ScanLine, permission: Permission.VIEW_CHECK_IN_LOGS },
+    { title: "Health Library", href: "/health-library", icon: BookOpen },
     { title: "Notifications", href: "/clinic-admin/notifications", icon: Bell, permission: Permission.VIEW_NOTIFICATIONS },
     { title: "Settings", href: "/clinic-admin/settings", icon: Settings, permission: Permission.UPDATE_CLINICS },
   ],
@@ -98,6 +100,8 @@ export const sidebarLinksByRole: Record<string, SidebarLink[]> = {
     // No "Reviews" link either: patient reviews live on the Profile screen (Reviews tab, fed by
     // the same useDoctorReviews query); /doctor/reviews forwards to /doctor/profile?tab=reviews.
     { title: "Schedule", href: "/doctor/leave", icon: CalendarOff, permission: Permission.MANAGE_DOCTOR_LEAVE },
+    // Health reads the doctor publishes for patients: language, treatment type, translations.
+    { title: "Health Library", href: "/health-library", icon: BookOpen },
     // No Earnings / Billing link: the doctor never sees billing amounts (clinic admin owns billing).
     { title: "Notifications", href: "/doctor/notifications", icon: Bell },
     { title: "Profile", href: "/doctor/profile", icon: UserRound },

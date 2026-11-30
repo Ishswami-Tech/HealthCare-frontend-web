@@ -82,6 +82,8 @@ export interface HealthLibraryCategory {
   name: string;
   /** Name in the requested language. */
   label: string;
+  /** Names per language as the clinic set them (English falls back to `name`). */
+  names?: Partial<Record<HealthLibraryLanguage, string>>;
   sortOrder: number;
   postCount: number;
 }
@@ -308,6 +310,8 @@ export async function fetchHealthLibraryCategories(
       : [];
     return actionSuccess(items);
   } catch (error) {
-    return caughtFailure(error);
+    const failure = caughtFailure(error);
+    // An older backend has no categories route (it answers as an unknown post id).
+    return failure.code === 'NOT_FOUND' ? actionSuccess([]) : failure;
   }
 }
