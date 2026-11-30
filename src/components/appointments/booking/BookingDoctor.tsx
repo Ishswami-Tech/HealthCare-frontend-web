@@ -1,9 +1,10 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { Award, Building2, Clock, GraduationCap, Languages, MapPin } from "lucide-react";
+import { BadgeCheck, Building2, Clock, GraduationCap, Languages, MapPin } from "lucide-react";
 import { EmptyBlock, Pill, Surface } from "@/components/tbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { BookingDoctorHighlights } from "./BookingDoctorHighlights";
 import type { BookingDoctorInfo, BookingHoursRow } from "./types";
 
 /** Doctor photo on a mint tile; falls back to the first letter of the name. */
@@ -61,7 +62,10 @@ export function BookingDoctorRow({
   );
 }
 
-/** The large "Your Doctor" card (board WebDoctorProfile). */
+/**
+ * The "Your Doctor" card (board WebDoctorProfile): photo beside name, headline and clinic; the
+ * services as tags; then education, languages and the doctor's recognitions.
+ */
 export function BookingDoctorProfile({
   doctor,
   className,
@@ -73,20 +77,29 @@ export function BookingDoctorProfile({
   compact?: boolean | undefined;
 }) {
   const stats = doctor.stats ?? [];
+  const services = doctor.services ?? [];
   return (
     <Surface className={className}>
-      <div className={cn("flex gap-4 sm:gap-5", compact ? "flex-col items-stretch lg:items-start" : "items-center")}>
-        <BookingDoctorPhoto
-          name={doctor.name}
-          image={doctor.image}
-          sizes={compact ? "96px" : "148px"}
-          className={cn(
-            "rounded-[22px] text-3xl sm:rounded-[28px]",
-            compact
-              ? "size-14 text-2xl sm:size-[72px] sm:text-3xl"
-              : "size-[84px] sm:size-[148px] sm:text-5xl",
-          )}
-        />
+      <div className={cn("flex items-center", compact ? "gap-3.5" : "gap-4 sm:gap-5")}>
+        <span className="relative shrink-0">
+          <span className="block rounded-[25px] bg-mint p-[3px] sm:rounded-[31px]">
+            <BookingDoctorPhoto
+              name={doctor.name}
+              image={doctor.image}
+              sizes={compact ? "96px" : "148px"}
+              className={cn(
+                "rounded-[22px] text-3xl sm:rounded-[28px]",
+                compact ? "size-[72px] text-2xl sm:size-20 sm:text-3xl" : "size-[84px] sm:size-[148px] sm:text-5xl",
+              )}
+            />
+          </span>
+          <span
+            className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-brand text-white"
+            aria-hidden="true"
+          >
+            <BadgeCheck className="size-3.5" strokeWidth={2.4} />
+          </span>
+        </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span
             className={cn(
@@ -96,7 +109,9 @@ export function BookingDoctorProfile({
           >
             {doctor.name}
           </span>
-          {doctor.subtitle ? <span className="break-words text-sm text-ink-soft">{doctor.subtitle}</span> : null}
+          {doctor.subtitle ? (
+            <span className="break-words text-[13px] font-semibold leading-snug text-brand">{doctor.subtitle}</span>
+          ) : null}
           {doctor.clinicName ? (
             <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-soft">
               <Building2 className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -132,6 +147,18 @@ export function BookingDoctorProfile({
           ))}
         </div>
       ) : null}
+      {services.length > 0 ? (
+        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label="Services">
+          {services.map((label) => (
+            <li
+              key={label}
+              className="rounded-lg bg-mint-soft px-2.5 py-1 text-xs font-semibold text-brand-dark dark:text-emerald-200"
+            >
+              {label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <BookingDoctorAbout doctor={doctor} />
     </Surface>
   );
@@ -159,31 +186,9 @@ function BookingDoctorAbout({ doctor }: { doctor: BookingDoctorInfo }) {
           <span className="min-w-0 break-words">{languages.join(" · ")}</span>
         </p>
       ) : null}
-      {profileHighlights.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
-          {profileHighlights.map((item, index) => (
-            <li key={`${index}-${item.text}`} className="flex items-start gap-2 text-[13px] leading-snug text-ink">
-              {item.icon ? (
-                <span className="w-4 shrink-0 text-center text-sm leading-snug" aria-hidden="true">
-                  {item.icon}
-                </span>
-              ) : (
-                <Award className="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
-              )}
-              <span className="min-w-0 break-words">{item.text}</span>
-            </li>
-          ))}
-        </ul>
-      ) : highlights.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
-          {highlights.map((line) => (
-            <li key={line} className="flex items-start gap-2 text-[13px] leading-snug text-ink">
-              <Award className="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={2} aria-hidden="true" />
-              <span className="min-w-0 break-words">{line}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <BookingDoctorHighlights
+        items={profileHighlights.length > 0 ? profileHighlights : highlights.map((text) => ({ text }))}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { PROFILE_LABEL, ProfileCard, ProfileField } from "./DoctorProfileParts";
 import {
   PROFILE_LANGUAGES,
+  servicesTextError,
   type LocalizedHighlightDraft,
   type LocalizedLanguageDraft,
   type LocalizedProfileDraft,
@@ -21,10 +22,11 @@ interface DoctorProfileLocalizedCardProps {
 
 const MAX_HIGHLIGHTS = 20;
 
-/** Public profile text patients see in their own language (name, headline and highlight lines). */
+/** Public profile text patients see in their own language (name, headline, services and highlight lines). */
 export function DoctorProfileLocalizedCard({ value, onChange }: DoctorProfileLocalizedCardProps) {
   const [active, setActive] = useState<ProfileLanguageCode>("en");
   const group = value[active];
+  const servicesError = servicesTextError(group.services);
 
   const updateGroup = (patch: Partial<LocalizedLanguageDraft>) =>
     onChange({ ...value, [active]: { ...group, ...patch } });
@@ -76,6 +78,22 @@ export function DoctorProfileLocalizedCard({ value, onChange }: DoctorProfileLoc
             maxLength={300}
             onChange={(e) => updateGroup({ headline: e.target.value })}
           />
+        </ProfileField>
+        <ProfileField label="Services (comma-separated)" htmlFor={`localized-services-${active}`}>
+          <Input
+            id={`localized-services-${active}`}
+            value={group.services}
+            placeholder="Infertility, Autism"
+            aria-invalid={servicesError ? true : undefined}
+            aria-describedby={`localized-services-${active}-hint`}
+            onChange={(e) => updateGroup({ services: e.target.value })}
+          />
+          <span
+            id={`localized-services-${active}-hint`}
+            className={cn("text-xs", servicesError ? "text-destructive" : "text-ink-muted")}
+          >
+            {servicesError ?? "Shown as tags on your booking card, after the clinic's services."}
+          </span>
         </ProfileField>
       </div>
 

@@ -1,4 +1,9 @@
-import { pickLocalizedProfile, type LocalizedProfile } from "@/lib/utils/localized-profile";
+// Relative + .ts so `node --test` can load it (no path aliases there).
+import {
+  pickLocalizedProfile,
+  uniqueLabels,
+  type LocalizedProfile,
+} from "../../../../../lib/utils/localized-profile.ts";
 
 export const PROFILE_LANGUAGES = [
   { code: "en", label: "English" },
@@ -17,11 +22,29 @@ export interface LocalizedLanguageDraft {
   name: string;
   headline: string;
   highlights: LocalizedHighlightDraft[];
+  /** Services as typed: comma-separated labels ("Infertility, Autism"). */
+  services: string;
 }
 
 export type LocalizedProfileDraft = Record<ProfileLanguageCode, LocalizedLanguageDraft>;
 
-const emptyLanguage = (): LocalizedLanguageDraft => ({ name: "", headline: "", highlights: [] });
+/** Same limits as the server (localizedProfile.services). */
+export const SERVICES_LIMITS = { max: 20, labelMax: 60 } as const;
+
+const emptyLanguage = (): LocalizedLanguageDraft => ({ name: "", headline: "", highlights: [], services: "" });
+
+/** "Infertility, Autism" -> ["Infertility", "Autism"] (trimmed, no blanks or repeats). */
+export function parseServicesText(text: string): string[] {
+  return uniqueLabels(text.split(/[,\n]/));
+}
+
+/** A message when the typed services break the server limits, else null. */
+export function servicesTextError(text: string): string | null {
+  const labels = parseServicesText(text);
+  if (labels.length > SERVICES_LIMITS.max) return `At most ${SERVICES_LIMITS.max} services.`;
+  const long = labels.find((label) => Array.from(label).length > SERVICES_LIMITS.labelMax);
+  return long ? `Keep each service under ${SERVICES_LIMITS.labelMax} characters ("${long.slice(0, 20)}…").` : null;
+}
 
 export function emptyLocalizedProfileDraft(): LocalizedProfileDraft {
   return { en: emptyLanguage(), hi: emptyLanguage(), mr: emptyLanguage() };
@@ -38,6 +61,7 @@ export function toLocalizedProfileDraft(raw: unknown): LocalizedProfileDraft {
       name: entry.name ?? "",
       headline: entry.headline ?? "",
       highlights: (entry.highlights ?? []).map((item) => ({ icon: item.icon ?? "", text: item.text })),
+      services: (entry.services ?? []).join(", "),
     };
   }
   return draft;
@@ -47,18 +71,20 @@ export function toLocalizedProfileDraft(raw: unknown): LocalizedProfileDraft {
 export function toLocalizedProfilePayload(draft: LocalizedProfileDraft): LocalizedProfile | null {
   const payload: LocalizedProfile = {};
   for (const { code } of PROFILE_LANGUAGES) {
-    const { name, headline, highlights } = draft[code];
+    const { name, headline, highlights, services } = draft[code];
+    const cleanServices = parseServicesText(services);
     const cleanHighlights = highlights
       .map((item) => ({ icon: item.icon.trim(), text: item.text.trim() }))
       .filter((item) => item.text)
       .map((item) => (item.icon ? item : { text: item.text }));
     const cleanName = name.trim();
     const cleanHeadline = headline.trim();
-    if (!cleanName && !cleanHeadline && cleanHighlights.length === 0) continue;
+    if (!cleanName && !cleanHeadline && cleanHighlights.length === 0 && cleanServices.length === 0) continue;
     payload[code] = {
       ...(cleanName ? { name: cleanName } : {}),
       ...(cleanHeadline ? { headline: cleanHeadline } : {}),
       ...(cleanHighlights.length > 0 ? { highlights: cleanHighlights } : {}),
+      ...(cleanServices.length > 0 ? { services: cleanServices } : {}),
     };
   }
   return Object.keys(payload).length > 0 ? payload : null;

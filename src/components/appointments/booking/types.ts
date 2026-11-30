@@ -19,6 +19,8 @@ export interface BookingDoctorInfo {
   highlights?: string[] | undefined;
   /** The doctor's own localized highlight lines (icon + text); shown instead of `highlights`. */
   profileHighlights?: Array<{ icon?: string | undefined; text: string }> | undefined;
+  /** Service tags: the clinic's bookable services, then the doctor's own profile services. */
+  services?: string[] | undefined;
   /** Where the doctor trained, as the doctor entered it. */
   education?: string | undefined;
   languages?: string[] | undefined;

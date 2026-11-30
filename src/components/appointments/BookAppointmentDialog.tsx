@@ -97,6 +97,12 @@ import { ROUTES } from "@/lib/config/routes";
 import { theme } from "@/lib/utils/theme-utils";
 import { cn } from "@/lib/utils";
 import { formatISODateInIST } from "@/lib/utils/date-time";
+import {
+  dayHoursLabel,
+  dayWorkingWindow,
+  isOpenNowIST,
+  mergeServiceLabels,
+} from "./booking/dayHours";
 import { resolveDisplayNameAndInitials } from "@/lib/utils/display-name";
 import { formatDoctorDisplayName } from "@/lib/utils/appointmentUtils";
 import { useLanguage } from "@/lib/i18n/context";
@@ -1942,6 +1948,8 @@ interface BookAppointmentStep4Props {
   doctorInfo: BookingDoctorInfo | null;
   doctorLoading?: boolean | undefined;
   doctorHours: BookingHoursRow[];
+  /** The picked day's hours for the pill beside "Available slots"; null until known. */
+  dayHours: { label: string; openNow: boolean } | null;
   /** Slots already taken, drawn struck through. Never selectable. */
   bookedSlots: string[];
   /** Patients only: the fee from the existing calculation ("₹600"). */
@@ -1977,6 +1985,7 @@ function BookAppointmentStep4({
   doctorInfo,
   doctorLoading = false,
   doctorHours,
+  dayHours,
   bookedSlots,
   feeLabel,
   setSelectedDate,
@@ -2025,6 +2034,7 @@ function BookAppointmentStep4({
       doctor={doctorInfo}
       doctorLoading={doctorLoading}
       hours={doctorHours}
+      dayHours={dayHours}
       dateStrip={{
         days: stripDays,
         selected: selectedDate,
@@ -5085,6 +5095,11 @@ export function BookAppointmentDialog({
     selectedDoctor?.localizedProfile,
     language,
   );
+  // Card tags: the clinic's bookable services (both visit types), then the doctor's own list.
+  const doctorCardServices = mergeServiceLabels(
+    [...servicesForMode("IN_PERSON"), ...servicesForMode("VIDEO")].map((service) => service.label),
+    localizedDoctor?.services ?? [],
+  );
   const doctorInfo: BookingDoctorInfo | null = selectedDoctor
     ? {
         name:
@@ -5096,6 +5111,7 @@ export function BookAppointmentDialog({
         locationName: bookingLocationName || undefined,
         clinicName: clinicName || myClinic?.name || undefined,
         highlights: toTextList(selectedDoctor.certifications),
+        services: doctorCardServices,
         profileHighlights:
           localizedDoctor && localizedDoctor.highlights.length > 0
             ? localizedDoctor.highlights
@@ -5135,6 +5151,17 @@ export function BookAppointmentDialog({
   const doctorHoursTag =
     consultationMode === "VIDEO" && clinicVideoCallWindow ? "Video" : undefined;
   const bookedSlotsForDisplay = readBookedSlots(availability);
+  const pickedDayWindow = selectedDate ? dayWorkingWindow(availability) : null;
+  const dayHoursForPill = pickedDayWindow
+    ? {
+        label: dayHoursLabel(pickedDayWindow),
+        openNow: isOpenNowIST(
+          pickedDayWindow,
+          selectedDate ? formatISODateInIST(selectedDate) : undefined,
+          new Date(),
+        ),
+      }
+    : null;
   const sessionDisplayName = resolveDisplayNameAndInitials({
     firstName: session?.user?.firstName,
     lastName: session?.user?.lastName,
@@ -5447,6 +5474,7 @@ export function BookAppointmentDialog({
               doctorInfo={doctorInfo}
               doctorLoading={doctorResolving}
               doctorHours={doctorHours}
+              dayHours={dayHoursForPill}
               bookedSlots={bookedSlotsForDisplay}
               feeLabel={feeLabel}
               setSelectedDate={setSelectedDate}
