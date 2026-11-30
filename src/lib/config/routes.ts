@@ -78,6 +78,7 @@ export const ROUTES = {
   PATIENT_HEALTH: '/patient/health',
   PATIENT_PAYMENTS: '/patient/payments',
   PATIENT_LIBRARY: '/patient/library',
+  STAFF_HEALTH_LIBRARY: '/health-library',
   DOCTOR_APPOINTMENTS: '/doctor/appointments',
 };
 
@@ -267,6 +268,12 @@ export function getProtectedRouteRoles(path: string): Role[] {
 
   if (path.startsWith('/pharmacy')) return [
     Role.PHARMACIST, Role.CLINIC_ADMIN, Role.SUPER_ADMIN,
+  ];
+
+  // Staff Health Library (categories, post language, translations). Mirrors the backend:
+  // categories are DOCTOR / CLINIC_ADMIN / SUPER_ADMIN. Patients read through /patient/library.
+  if (matchesPrefix(path, ROUTES.STAFF_HEALTH_LIBRARY)) return [
+    Role.SUPER_ADMIN, Role.CLINIC_ADMIN, Role.DOCTOR,
   ];
 
   return [];

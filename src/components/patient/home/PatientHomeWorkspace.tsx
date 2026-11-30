@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Activity, Calendar, ChevronRight, Loader2, Plus } from "lucide-react";
+import { Calendar, ChevronRight, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegTabs, Surface, type TbdOption } from "@/components/tbd";
@@ -38,7 +38,7 @@ export interface PatientHomeWorkspaceProps {
 }
 
 /**
- * "Healthcare Workspace" card: the patient's next visit with its actions, tabs to narrow by
+ * "Appointments" card: the patient's next visit with its actions, tabs to narrow by
  * visit type, and an empty state that leads to booking.
  */
 export function PatientHomeWorkspace({
@@ -58,15 +58,9 @@ export function PatientHomeWorkspace({
   return (
     <Surface as="section" aria-labelledby="patient-home-workspace" className="@container gap-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span
-          className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-primary text-white"
-          aria-hidden="true"
-        >
-          <Activity className="size-5" strokeWidth={2.2} />
-        </span>
         <div className="flex min-w-[11rem] flex-1 flex-col">
           <h2 id="patient-home-workspace" className="m-0 text-base font-bold text-ink">
-            Healthcare Workspace
+            Appointments
           </h2>
           <span className="text-[13px] text-ink-muted">Your consultations at a glance</span>
         </div>

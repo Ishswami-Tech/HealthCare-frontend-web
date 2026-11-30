@@ -24,6 +24,7 @@ import {
   LibraryCover,
   LibraryError,
 } from "./LibraryBits";
+import { LibraryLanguageSwitcher } from "./LibraryLanguageSwitcher";
 import {
   SHELF_LABEL,
   topicLook,
@@ -187,7 +188,7 @@ function TopicTiles({ topics }: { topics: LibraryTopic[] }) {
                 <span className={cn("flex size-[42px] shrink-0 items-center justify-center rounded-[14px] text-white", tone.solid)} aria-hidden="true">
                   <Icon className="size-5" strokeWidth={2.2} />
                 </span>
-                <span className="line-clamp-2 break-words">{topic.name}</span>
+                <span className="line-clamp-2 break-words">{topic.label}</span>
               </Link>
             </li>
           );
@@ -389,6 +390,7 @@ export function PatientLibraryView({
         backLabel="Health"
         title="Health Library"
         description="Health reads, videos and guides from your clinic"
+        actions={<LibraryLanguageSwitcher />}
       />
 
       <SearchBox

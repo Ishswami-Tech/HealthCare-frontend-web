@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DashboardPageShell } from "@/components/dashboard/DashboardPageShell";
 import type { TbdOption } from "@/components/tbd";
 import { useAuth } from "@/hooks/auth/useAuth";
-import { useHealthLibrary, useHealthLibraryOverview } from "@/hooks/query/useHealthLibrary";
+import {
+  useHealthLibrary,
+  useHealthLibraryCategories,
+  useHealthLibraryOverview,
+} from "@/hooks/query/useHealthLibrary";
 import type { HealthLibraryListFilters } from "@/lib/actions/health-library.server";
 import { LibraryTopicView, type LibraryTopicState, type LibraryTopicTop } from "./LibraryTopicView";
 import {
@@ -17,6 +21,7 @@ import {
   topicBreakdown,
 } from "./library.logic";
 import { plural } from "@/lib/utils/labels";
+import { categoryLabeller } from "./library.language";
 
 /**
  * Data container for one topic. A topic is a post `category`: the list comes from
@@ -36,21 +41,26 @@ export function LibraryTopicContent({ topic }: { topic: string }) {
   const list = useHealthLibrary(filters, { enabled: topic.length > 0 });
   // Shares the library home's cache: the topic switcher is built from the newest posts.
   const overview = useHealthLibraryOverview();
+  const categories = useHealthLibraryCategories();
 
   const posts = useMemo(() => list.data?.items ?? [], [list.data]);
   const total = list.data?.total ?? 0;
   const key = topic.toLowerCase();
 
-  const knownTopics = useMemo(() => buildTopics(overview.data?.latest.items ?? []), [overview.data]);
+  const knownTopics = useMemo(
+    () => buildTopics(overview.data?.latest.items ?? [], categories.data ?? []),
+    [overview.data, categories.data],
+  );
   const title = posts[0]?.category?.trim() || knownTopics.find((entry) => entry.name.toLowerCase() === key)?.name || topic;
+  const titleLabel = categoryLabeller(categories.data)(title);
 
   const topics = useMemo<TbdOption<string>[]>(() => {
-    const options = knownTopics.map((entry) => ({ value: entry.name, label: entry.name }));
+    const options = knownTopics.map((entry) => ({ value: entry.name, label: entry.label }));
     // A topic that is not among the newest posts still gets its own tab.
     return options.some((option) => option.value.toLowerCase() === key) || !title
       ? options
-      : [{ value: title, label: title }, ...options];
-  }, [knownTopics, key, title]);
+      : [{ value: title, label: titleLabel }, ...options];
+  }, [knownTopics, key, title, titleLabel]);
   const activeTopic = topics.find((option) => option.value.toLowerCase() === key)?.value ?? title;
 
   const items = useMemo(() => posts.map(toCardItem), [posts]);
@@ -74,7 +84,7 @@ export function LibraryTopicContent({ topic }: { topic: string }) {
     <DashboardPageShell>
       <LibraryTopicView
         state={state}
-        title={title}
+        title={titleLabel}
         description={description}
         topics={topics}
         activeTopic={activeTopic}

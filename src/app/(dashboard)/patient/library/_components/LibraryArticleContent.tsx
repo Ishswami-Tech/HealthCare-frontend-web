@@ -3,7 +3,13 @@
 import { useMemo } from "react";
 import { DashboardPageShell } from "@/components/dashboard/DashboardPageShell";
 import { useAuth } from "@/hooks/auth/useAuth";
-import { useHealthLibrary, useHealthLibraryItem } from "@/hooks/query/useHealthLibrary";
+import {
+  useHealthLibrary,
+  useHealthLibraryCategories,
+  useHealthLibraryItem,
+} from "@/hooks/query/useHealthLibrary";
+import { useLibraryLanguage } from "@/stores/library-language.store";
+import { categoryLabeller, outdatedTranslationNote, translationNote } from "./library.language";
 import { showErrorToast, showSuccessToast } from "@/hooks/utils/use-toast";
 import { LibraryArticleView, type LibraryArticleState } from "./LibraryArticleView";
 import { toArticle, toCardItem } from "./library.logic";
@@ -23,7 +29,18 @@ export function LibraryArticleContent({ itemId }: { itemId: string }) {
   // One extra so the list still has three after this item is taken out.
   const relatedQuery = useHealthLibrary({ category, limit: RELATED_SIZE + 1 }, { enabled: category.length > 0 });
 
-  const article = useMemo(() => (post ? toArticle(post) : null), [post]);
+  const lang = useLibraryLanguage();
+  const categories = useHealthLibraryCategories();
+  const article = useMemo(() => {
+    if (!post) return null;
+    const base = toArticle(post);
+    return {
+      ...base,
+      categoryLabel: categoryLabeller(categories.data)(base.category),
+      languageNote: translationNote(post.translationStatus, post.originalLanguage, lang),
+      outdatedNote: outdatedTranslationNote(post.translationStatus, post.translationOutdated, lang),
+    };
+  }, [post, categories.data, lang]);
   const related = useMemo(
     () =>
       category

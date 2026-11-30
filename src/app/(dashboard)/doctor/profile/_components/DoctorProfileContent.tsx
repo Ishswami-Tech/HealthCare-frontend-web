@@ -19,7 +19,12 @@ import type {
 import { updateDoctorProfile } from "@/lib/actions/doctors.server";
 import { Role } from "@/types/auth.types";
 import { asRecord, educationList, stringList } from "./doctor-profile.logic";
-import { toLocalizedProfileDraft, toLocalizedProfilePayload } from "./doctor-profile-localized";
+import {
+  PROFILE_LANGUAGES,
+  servicesTextError,
+  toLocalizedProfileDraft,
+  toLocalizedProfilePayload,
+} from "./doctor-profile-localized";
 import { DoctorProfileOverviewCard } from "./DoctorProfileOverviewCard";
 import { DoctorProfilePersonalTab } from "./DoctorProfilePersonalTab";
 import { DoctorProfileProfessionalTab } from "./DoctorProfileProfessionalTab";
@@ -353,6 +358,16 @@ export function DoctorProfileContent({
     options?: { stayOnTab?: ProfileTab; successMessage?: string },
   ): Promise<boolean> => {
     const tabBeforeSave = options?.stayOnTab || activeTab;
+    const servicesProblem = PROFILE_LANGUAGES.map(({ label, code }) => {
+      const error = servicesTextError(data.professionalInfo.localizedProfile[code].services);
+      return error ? `${label} services: ${error}` : null;
+    }).find(Boolean);
+    if (servicesProblem) {
+      // The field lives on the Professional tab: open it so the inline error is visible.
+      handleTabChange("professional");
+      showErrorToast(servicesProblem, { id: TOAST_IDS.GLOBAL.ERROR });
+      return false;
+    }
     try {
       const payload = buildSavePayload(data);
       const result = await updateProfileMutation.mutateAsync(payload);

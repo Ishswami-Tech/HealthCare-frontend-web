@@ -47,7 +47,11 @@ async function isDeadSessionResponse(response: Response): Promise<boolean> {
 }
 
 /** True when a non-401 failure still means the session is over (see session-failure.ts). */
-async function isSessionEndedResponse(response: Response, url: string): Promise<boolean> {
+async function isSessionEndedResponse(
+  response: Response,
+  url: string,
+  requestClinicId?: string
+): Promise<boolean> {
   try {
     const body = (await response.clone().json()) as { message?: unknown; error?: unknown; code?: unknown };
     const message = typeof body?.message === 'string' ? body.message : undefined;
@@ -55,7 +59,7 @@ async function isSessionEndedResponse(response: Response, url: string): Promise<
       typeof body?.code === 'string' ? body.code : typeof body?.error === 'string' ? body.error : undefined;
     const sessionClinicId = useAuthStore.getState().session?.user?.clinicId || undefined;
     return (
-      classifySessionFailure({ status: response.status, code, message, endpoint: url, sessionClinicId }) ===
+      classifySessionFailure({ status: response.status, code, message, endpoint: url, sessionClinicId, requestClinicId }) ===
       'session-ended'
     );
   } catch {
@@ -894,7 +898,7 @@ export class ApiClient {
           shouldRequireAuth &&
           typeof window !== 'undefined' &&
           (res.status === HTTP_STATUS.FORBIDDEN || res.status === HTTP_STATUS.NOT_FOUND) &&
-          (await isSessionEndedResponse(res, url))
+          (await isSessionEndedResponse(res, url, normalizeClinicId(clinicOptions.clinicId) || undefined))
         ) {
           await this.clearAuthSession();
           triggerClientAuthRecovery();

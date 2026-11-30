@@ -12,13 +12,18 @@ import {
   type ActionFailure,
 } from './_shared';
 import { API_ENDPOINTS } from '../config/config';
+import { locales, type SupportedLanguage } from '../i18n/config';
 
 /**
  * Health Library — wellness articles and videos written by the clinic.
  *
  * Backend routes (`HealthLibraryController`):
- *   GET health-library        list (patients only ever receive PUBLISHED posts)
- *   GET health-library/:id    one post (the backend counts a view)
+ *   GET health-library             list (patients only ever receive PUBLISHED posts)
+ *   GET health-library/:id         one post (the backend counts a view)
+ *   GET health-library/categories  the clinic's treatment-type categories with post counts
+ *
+ * Every read takes the reader's language (`lang=en|hi|mr`): the backend returns each post
+ * translated into it when it can, and says so in `translationStatus`.
  *
  * The actions mirror `fetchPatientDashboardSummary`: they resolve the clinic from the
  * session, send it as `X-Clinic-ID`, and return a discriminated result instead of throwing.
@@ -27,6 +32,13 @@ import { API_ENDPOINTS } from '../config/config';
 export type HealthLibraryTab = 'ARTICLES' | 'GUIDES' | 'PRACTICES' | 'COURSES';
 export type HealthLibraryMediaType = 'ARTICLE' | 'VIDEO';
 export type HealthLibraryStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+/** Reading languages: the app's own languages (English, Hindi, Marathi). */
+export type HealthLibraryLanguage = SupportedLanguage;
+/** ORIGINAL as written · MACHINE / MANUAL translation · PENDING (original shown, translation coming). */
+export type HealthLibraryTranslationStatus = 'ORIGINAL' | 'MACHINE' | 'MANUAL' | 'PENDING';
+
+const isLanguage = (value: unknown): value is HealthLibraryLanguage =>
+  typeof value === 'string' && (locales as readonly string[]).includes(value);
 
 export interface HealthLibrarySection {
   heading: string;
@@ -56,6 +68,26 @@ export interface HealthLibraryPost {
   authorRole: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Language of the returned text, and the one the clinic wrote the post in (older backends omit these). */
+  language?: HealthLibraryLanguage;
+  originalLanguage?: HealthLibraryLanguage;
+  translationStatus?: HealthLibraryTranslationStatus;
+  /** A clinic (MANUAL) translation made before the original was last edited; still shown. */
+  translationOutdated?: boolean;
+}
+
+/** Mirrors the backend `HealthLibraryCategoryResponse`. */
+export interface HealthLibraryCategory {
+  /** null for a category posts use that the clinic has not added to its list. */
+  id: string | null;
+  /** Name stored on posts (`HealthLibraryPost.category`). */
+  name: string;
+  /** Name in the requested language. */
+  label: string;
+  /** Names per language as the clinic set them (English falls back to `name`). */
+  names?: Partial<Record<HealthLibraryLanguage, string>>;
+  sortOrder: number;
+  postCount: number;
 }
 
 /** Mirrors the backend `HealthLibraryListResponse`. */
@@ -76,6 +108,8 @@ export interface HealthLibraryListFilters {
   /** 1–100. The backend default is 20. */
   limit?: number;
   offset?: number;
+  /** Reading language. */
+  lang?: HealthLibraryLanguage;
 }
 
 /** One call's worth of data for the library home page (`fetchHealthLibraryOverview`). */
@@ -112,6 +146,7 @@ async function listHealthLibraryPosts(
   if (typeof filters.offset === 'number' && Number.isFinite(filters.offset) && filters.offset > 0) {
     params.set('offset', String(Math.floor(filters.offset)));
   }
+  if (isLanguage(filters.lang)) params.set('lang', filters.lang);
   const query = params.toString();
 
   const { status, data } = await authenticatedApi<HealthLibraryList>(
@@ -157,7 +192,9 @@ const OVERVIEW_SHELF_LIMIT = 3;
  * cards and the total of each shelf. Calls `GET health-library` six times in parallel
  * (no filter, `tab=ARTICLES`, `mediaType=VIDEO`, `tab=GUIDES`, `tab=PRACTICES`, `tab=COURSES`).
  */
-export async function fetchHealthLibraryOverview(): Promise<
+export async function fetchHealthLibraryOverview(
+  lang?: HealthLibraryLanguage
+): Promise<
   { success: true; data: HealthLibraryOverview } | HealthLibraryFailure
 > {
   try {
@@ -166,10 +203,11 @@ export async function fetchHealthLibraryOverview(): Promise<
       return context;
     }
     const { clinicId } = context;
-    const shelf = { limit: OVERVIEW_SHELF_LIMIT };
+    const language = isLanguage(lang) ? { lang } : {};
+    const shelf = { limit: OVERVIEW_SHELF_LIMIT, ...language };
 
     const [latest, articles, videos, guides, practices, courses] = await Promise.all([
-      listHealthLibraryPosts(clinicId, { limit: OVERVIEW_LATEST_LIMIT }),
+      listHealthLibraryPosts(clinicId, { limit: OVERVIEW_LATEST_LIMIT, ...language }),
       listHealthLibraryPosts(clinicId, { ...shelf, tab: 'ARTICLES' }),
       listHealthLibraryPosts(clinicId, { ...shelf, mediaType: 'VIDEO' }),
       listHealthLibraryPosts(clinicId, { ...shelf, tab: 'GUIDES' }),
@@ -202,7 +240,8 @@ export async function fetchHealthLibraryOverview(): Promise<
 
 /** Loads one health library post. The backend records a view for it. */
 export async function fetchHealthLibraryPost(
-  id: string
+  id: string,
+  lang?: HealthLibraryLanguage
 ): Promise<{ success: true; data: HealthLibraryPost } | HealthLibraryFailure> {
   try {
     const postId = String(id || '').trim();
@@ -215,8 +254,9 @@ export async function fetchHealthLibraryPost(
       return context;
     }
 
+    const path = API_ENDPOINTS.HEALTH_LIBRARY.GET_BY_ID(postId);
     const { status, data } = await authenticatedApi<HealthLibraryPost>(
-      API_ENDPOINTS.HEALTH_LIBRARY.GET_BY_ID(postId),
+      isLanguage(lang) ? `${path}?lang=${lang}` : path,
       {
         headers: clinicHeaders(context.clinicId),
         omitClinicId: true,
@@ -235,5 +275,43 @@ export async function fetchHealthLibraryPost(
     return actionSuccess(data);
   } catch (error) {
     return caughtFailure(error);
+  }
+}
+
+/**
+ * The clinic's treatment-type categories that patients have something to read in, in the
+ * clinic's order and labelled in `lang`. An older backend without the endpoint answers 404
+ * (thrown by `authenticatedApi`): that resolves to an empty list so the library falls back to
+ * the posts' own categories.
+ */
+export async function fetchHealthLibraryCategories(
+  lang?: HealthLibraryLanguage
+): Promise<{ success: true; data: HealthLibraryCategory[] } | HealthLibraryFailure> {
+  try {
+    const context = await resolveClinicContext('load the health library');
+    if (!context.success) {
+      return context;
+    }
+    const path = API_ENDPOINTS.HEALTH_LIBRARY.CATEGORIES;
+    const { status, data } = await authenticatedApi<{ items?: HealthLibraryCategory[] }>(
+      isLanguage(lang) ? `${path}?lang=${lang}` : path,
+      {
+        headers: clinicHeaders(context.clinicId),
+        omitClinicId: true,
+        cache: 'no-store',
+      }
+    );
+    const failure = statusFailure(status, 'Health library categories');
+    if (failure) {
+      return failure;
+    }
+    const items = Array.isArray(data?.items)
+      ? data.items.filter((item) => typeof item?.name === 'string' && item.name.trim().length > 0)
+      : [];
+    return actionSuccess(items);
+  } catch (error) {
+    const failure = caughtFailure(error);
+    // An older backend has no categories route (it answers as an unknown post id).
+    return failure.code === 'NOT_FOUND' ? actionSuccess([]) : failure;
   }
 }

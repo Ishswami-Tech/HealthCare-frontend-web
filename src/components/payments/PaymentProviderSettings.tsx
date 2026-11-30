@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, CircleAlert, Eye, EyeOff, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,8 +21,27 @@ import { showErrorToast, showSuccessToast } from '@/hooks/utils/use-toast';
 // app supports (to configure one that isn't enabled yet) — not the subset
 // already enabled for some clinic, which is what "ENABLED_" would imply.
 import { SUPPORTED_PAYMENT_PROVIDERS } from '@/lib/payments/providers';
+import {
+  PROVIDER_ENVIRONMENTS,
+  PROVIDER_FIELDS,
+  PROVIDER_LABELS,
+  buildPaymentConfigUpdate,
+  buildVerifyCredentials,
+  initialEnvironment,
+  missingFieldsMessage,
+  missingRequiredFields,
+  providerUsesEnvironment,
+  storedProviderStatus,
+} from './payment-provider-settings.logic';
 
-type Props = { clinicId: string; currency: string };
+type Props = {
+  clinicId: string;
+  /**
+   * Clinic default currency the caller lets the admin edit elsewhere (clinic admin form).
+   * Sent only when it differs from the stored default; omit to leave the stored one alone.
+   */
+  currency?: string | undefined;
+};
 type ProviderCredentials = Record<PaymentProvider, PaymentProviderCredentials>;
 
 const EMPTY_CREDENTIALS: ProviderCredentials = {
@@ -34,59 +54,16 @@ const EMPTY_CREDENTIALS: ProviderCredentials = {
   payu: {},
 };
 
-const providerFields: Record<PaymentProvider, { key: string; label: string; secret?: boolean }[]> = {
-  cashfree: [
-    { key: 'cashfreeAppId', label: 'App ID' },
-    { key: 'cashfreeSecretKey', label: 'Secret key', secret: true },
-  ],
-  razorpay: [
-    { key: 'keyId', label: 'Key ID' },
-    { key: 'keySecret', label: 'Key secret', secret: true },
-    { key: 'webhookSecret', label: 'Webhook secret', secret: true },
-  ],
-  phonepe: [
-    { key: 'phonepeClientId', label: 'Client ID' },
-    { key: 'phonepeClientSecret', label: 'Client secret', secret: true },
-    { key: 'phonepeSalt', label: 'Salt / webhook password', secret: true },
-  ],
-  zoho: [
-    { key: 'accountId', label: 'Account ID' },
-    { key: 'accessToken', label: 'Access token', secret: true },
-    { key: 'signingKey', label: 'Signing key', secret: true },
-  ],
-  easebuzz: [
-    { key: 'merchantKey', label: 'Merchant key', secret: true },
-    { key: 'merchantSalt', label: 'Merchant salt', secret: true },
-  ],
-  paytm: [
-    { key: 'merchantId', label: 'Merchant ID' },
-    { key: 'merchantKey', label: 'Merchant key', secret: true },
-    { key: 'website', label: 'Website' },
-    { key: 'industryType', label: 'Industry type' },
-  ],
-  payu: [
-    { key: 'merchantKey', label: 'Merchant key' },
-    { key: 'merchantSalt', label: 'Merchant salt', secret: true },
-    { key: 'clientId', label: 'Client ID' },
-    { key: 'clientSecret', label: 'Client secret', secret: true },
-  ],
-};
-
-const providerLabels: Record<PaymentProvider, string> = {
-  cashfree: 'Cashfree',
-  razorpay: 'Razorpay',
-  phonepe: 'PhonePe',
-  zoho: 'Zoho',
-  easebuzz: 'Easebuzz',
-  paytm: 'Paytm',
-  payu: 'PayU',
-};
+/** Query key read by useClinicPaymentConfig (PaymentButton / checkout). */
+const clinicPaymentConfigKey = (clinicId: string) => ['clinic-payment-config', clinicId] as const;
 
 export function PaymentProviderSettings({ clinicId, currency }: Props) {
+  const queryClient = useQueryClient();
   const [config, setConfig] = useState<ClinicPaymentConfig | null>(null);
   const [provider, setProvider] = useState<PaymentProvider>('cashfree');
   const [enabled, setEnabled] = useState(true);
-  const [environment, setEnvironment] = useState('sandbox');
+  // Only the environments the admin picked; everything else shows the stored value.
+  const [environmentEdits, setEnvironmentEdits] = useState<Partial<Record<PaymentProvider, string>>>({});
   const [credentials, setCredentials] = useState<ProviderCredentials>(EMPTY_CREDENTIALS);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
@@ -104,6 +81,7 @@ export function PaymentProviderSettings({ clinicId, currency }: Props) {
         setConfig(nextConfig);
         setProvider(nextProvider);
         setEnabled(nextConfig.primary?.enabled ?? true);
+        setEnvironmentEdits({});
       })
       .catch((error) => {
         if (active) showErrorToast(error instanceof Error ? error.message : 'Unable to load payment configuration.');
@@ -113,6 +91,17 @@ export function PaymentProviderSettings({ clinicId, currency }: Props) {
   }, [clinicId]);
 
   const configured = config?.primary?.provider === provider && config.primary.hasCredentials;
+  const loadedEnvironment = initialEnvironment(provider, storedProviderStatus(config, provider));
+  const environment = environmentEdits[provider] ?? loadedEnvironment;
+  const environmentOptions = PROVIDER_ENVIRONMENTS[provider];
+  // A stored value outside the adapter's list (older saves) stays visible instead of a blank select.
+  const shownEnvironmentOptions =
+    environment && !environmentOptions.some((option) => option.value === environment)
+      ? [...environmentOptions, { value: environment, label: `${environment} (saved)` }]
+      : environmentOptions;
+  const missingFields = missingRequiredFields(config, provider, credentials[provider]);
+  const blockedMessage = missingFields.length > 0 ? missingFieldsMessage(provider, missingFields) : null;
+
   const setCredential = (key: string, value: string) => {
     setCredentials((current) => ({ ...current, [provider]: { ...current[provider], [key]: value } }));
     setVerification(null);
@@ -122,9 +111,9 @@ export function PaymentProviderSettings({ clinicId, currency }: Props) {
     setVerifying(true);
     setVerification(null);
     try {
-      const result = await verifyClinicPaymentProvider(provider, { ...credentials[provider], environment });
+      const result = await verifyClinicPaymentProvider(provider, buildVerifyCredentials(provider, credentials[provider], environment));
       setVerification({ valid: result.valid, message: result.valid ? result.details || 'Credentials look valid.' : result.error || 'Credentials are incomplete.' });
-      if (result.valid) showSuccessToast(`${providerLabels[provider]} credential format validated.`);
+      if (result.valid) showSuccessToast(`${PROVIDER_LABELS[provider]} credential format validated.`);
     } catch (error) {
       showErrorToast(error instanceof Error ? error.message : 'Unable to verify credentials.');
     } finally {
@@ -133,17 +122,27 @@ export function PaymentProviderSettings({ clinicId, currency }: Props) {
   };
 
   const save = async () => {
+    if (blockedMessage) return;
     setSaving(true);
     try {
-      const nextConfig = await updateClinicPaymentConfig(clinicId, {
-        primary: { provider, enabled, credentials: { ...credentials[provider], environment }, priority: 1 },
-        defaultCurrency: currency || 'INR',
-        defaultProvider: provider,
-      });
+      const nextConfig = await updateClinicPaymentConfig(
+        clinicId,
+        buildPaymentConfigUpdate(config, {
+          provider,
+          enabled,
+          environment,
+          environmentChanged: environment !== loadedEnvironment,
+          credentials: credentials[provider],
+          currency,
+        })
+      );
       setConfig(nextConfig);
       setCredentials(EMPTY_CREDENTIALS);
+      setEnvironmentEdits({});
       setVerification(null);
-      showSuccessToast(`${providerLabels[provider]} is now the clinic payment provider.`);
+      // Checkout (PaymentButton) caches this clinic's config; make it pick up the new gateway.
+      await queryClient.invalidateQueries({ queryKey: clinicPaymentConfigKey(clinicId) });
+      showSuccessToast(`${PROVIDER_LABELS[provider]} is now the clinic payment provider.`);
     } catch (error) {
       showErrorToast(error instanceof Error ? error.message : 'Unable to save payment configuration.');
     } finally {
@@ -164,7 +163,7 @@ export function PaymentProviderSettings({ clinicId, currency }: Props) {
         {config?.primary ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             {configured ? <CheckCircle2 className="size-4 text-emerald-600" /> : <CircleAlert className="size-4 text-amber-600" />}
-            {configured ? `${providerLabels[provider]} credentials are configured.` : 'Credentials are not configured yet.'}
+            {configured ? `${PROVIDER_LABELS[provider]} credentials are configured.` : 'Credentials are not configured yet.'}
           </div>
         ) : null}
       </CardHeader>
@@ -176,23 +175,26 @@ export function PaymentProviderSettings({ clinicId, currency }: Props) {
                 <Label htmlFor="payment-provider">Active provider</Label>
                 <select id="payment-provider" className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={provider} onChange={(event) => { setProvider(event.target.value as PaymentProvider); setVerification(null); }}>
                   {SUPPORTED_PAYMENT_PROVIDERS.map((p) => (
-                    <option key={p} value={p}>{providerLabels[p] || p}</option>
+                    <option key={p} value={p}>{PROVIDER_LABELS[p] || p}</option>
                   ))}
                 </select>
               </div>
-              <div className="grid gap-2"><Label htmlFor="payment-environment">Environment</Label><select id="payment-environment" className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={environment} onChange={(event) => setEnvironment(event.target.value)}><option value="sandbox">Sandbox</option><option value="production">Production</option></select></div>
+              {providerUsesEnvironment(provider) ? (
+                <div className="grid gap-2"><Label htmlFor="payment-environment">Environment</Label><select id="payment-environment" className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={environment} onChange={(event) => { const next = event.target.value; setEnvironmentEdits((current) => ({ ...current, [provider]: next })); setVerification(null); }}>{shownEnvironmentOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+              ) : null}
               <div className="flex h-10 items-center gap-2 rounded-md border border-border bg-background px-3"><Label htmlFor="payment-enabled">Enabled</Label><Switch id="payment-enabled" checked={enabled} onCheckedChange={setEnabled} /></div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              {providerFields[provider].map((field) => {
+              {PROVIDER_FIELDS[provider].map((field) => {
                 const inputId = `payment-${provider}-${field.key}`;
                 const isVisible = visible[inputId];
                 return <div className="grid gap-2" key={field.key}><Label htmlFor={inputId}>{field.label}</Label><div className="relative"><Input id={inputId} className="h-10 pr-10" type={field.secret && !isVisible ? 'password' : 'text'} value={credentials[provider][field.key] || ''} onChange={(event) => setCredential(field.key, event.target.value)} placeholder={configured ? 'Leave blank to keep saved value' : undefined} autoComplete="new-password" />{field.secret ? <button type="button" className="absolute inset-y-0 right-0 px-3 text-muted-foreground" onClick={() => setVisible((current) => ({ ...current, [inputId]: !isVisible }))} aria-label={isVisible ? `Hide ${field.label}` : `Show ${field.label}`}>{isVisible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button> : null}</div></div>;
               })}
             </div>
             <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-teal-700" />Secrets are never returned to this screen. Leave a field blank to retain the encrypted value already stored by the backend.</p>
+            {blockedMessage ? <p role="alert" className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"><CircleAlert className="mt-0.5 size-4 shrink-0" />{blockedMessage}</p> : null}
             {verification ? <div className={`rounded-md border px-3 py-2 text-sm ${verification.valid ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>{verification.message}</div> : null}
-            <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={verify} disabled={verifying || saving}>{verifying ? <Loader2 className="size-4 animate-spin" /> : null}Validate credential format</Button><Button type="button" onClick={save} disabled={saving || verifying}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Save provider</Button></div>
+            <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={verify} disabled={verifying || saving}>{verifying ? <Loader2 className="size-4 animate-spin" /> : null}Validate credential format</Button><Button type="button" onClick={save} disabled={saving || verifying || Boolean(blockedMessage)}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Save provider</Button></div>
           </>
         )}
       </CardContent>

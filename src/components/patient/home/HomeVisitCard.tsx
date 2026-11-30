@@ -71,7 +71,9 @@ function DoctorBlock({ visit }: { visit: HomeVisit }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
-      <div className="flex min-w-0 items-center gap-3.5">
+      {/* Its own soft panel with inner padding, so the photo and the text are not pressed
+          against the card's edges (same as the mobile app). */}
+      <div className="flex min-w-0 items-center gap-3.5 rounded-2xl border border-line bg-page p-3">
         {visit.doctorPhotoUrl && !photoFailed ? (
           <Image
             src={visit.doctorPhotoUrl}

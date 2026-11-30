@@ -869,6 +869,12 @@ export const API_ENDPOINTS = {
   HEALTH_LIBRARY: {
     BASE: '/health-library',
     GET_BY_ID: (id: string) => `/health-library/${encodeURIComponent(id)}`,
+    CATEGORIES: '/health-library/categories',
+    CATEGORY: (id: string) => `/health-library/categories/${encodeURIComponent(id)}`,
+    TRANSLATIONS: (id: string) => `/health-library/${encodeURIComponent(id)}/translations`,
+    TRANSLATION: (id: string, language: string) =>
+      `/health-library/${encodeURIComponent(id)}/translations/${encodeURIComponent(language)}`,
+    REFRESH_TRANSLATIONS: (id: string) => `/health-library/${encodeURIComponent(id)}/translations/refresh`,
   },
 
   // Family members (dependents under a head-of-family patient)

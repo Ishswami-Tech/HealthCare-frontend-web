@@ -8,6 +8,7 @@ import { EmptyBlock, InitialsAvatar, Pill, SoftCard, Surface } from "@/component
 import { cn } from "@/lib/utils";
 import { BookVisitCard, LIBRARY_FOCUS, LibraryCover, LibraryError } from "./LibraryBits";
 import { LibraryVideoPlayer } from "./LibraryVideoPlayer";
+import { LibraryLanguageSwitcher } from "./LibraryLanguageSwitcher";
 import {
   LIBRARY_HREF,
   LIBRARY_TONES,
@@ -74,7 +75,7 @@ function SectionRow({ section, index }: { section: ArticleSection; index: number
 function Article({ article }: { article: LibraryArticle }) {
   const { icon: TopicIcon, tone } = topicLook(article.category);
   return (
-    <article className={ARTICLE_SHELL}>
+    <article className={ARTICLE_SHELL} {...(article.language ? { lang: article.language } : {})}>
       {article.video ? (
         <LibraryVideoPlayer
           source={article.video}
@@ -100,7 +101,7 @@ function Article({ article }: { article: LibraryArticle }) {
         <div className="flex flex-wrap items-center gap-2">
           {article.category ? (
             <Link href={article.topicHref} className={cn("rounded-[8px]", LIBRARY_FOCUS)}>
-              <Pill tone={tone.pill}>{article.category}</Pill>
+              <Pill tone={tone.pill}>{article.categoryLabel}</Pill>
             </Link>
           ) : null}
           {article.lengthLabel ? <Pill tone={article.isVideo ? "video" : "slate"}>{article.lengthLabel}</Pill> : null}
@@ -109,6 +110,18 @@ function Article({ article }: { article: LibraryArticle }) {
         <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.2] tracking-[-0.6px] text-ink sm:text-[30px]">
           {article.title}
         </h1>
+
+        {article.languageNote ? (
+          <p className="m-0 self-start rounded-lg bg-mint-soft px-2.5 py-1 text-[13px] font-semibold text-brand">
+            {article.languageNote}
+          </p>
+        ) : null}
+
+        {article.outdatedNote ? (
+          <p className="m-0 -mt-3 self-start text-[13px] font-semibold text-amber-700 dark:text-amber-300">
+            {article.outdatedNote}
+          </p>
+        ) : null}
 
         {article.authorName ? (
           <div className="flex items-center gap-3">
@@ -236,12 +249,15 @@ export function LibraryArticleView({ state, article, related, relatedLoading = f
     <>
       <div className="flex min-h-10 items-center justify-between gap-5">
         <BackLink />
-        {ready ? (
-          <Button variant="outline" className="h-10 px-3.5" onClick={onShare}>
-            <Share2 aria-hidden="true" />
-            Share
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
+          <LibraryLanguageSwitcher />
+          {ready ? (
+            <Button variant="outline" className="h-10 px-3.5" onClick={onShare}>
+              <Share2 aria-hidden="true" />
+              Share
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {state === "loading" ? (
@@ -276,7 +292,7 @@ export function LibraryArticleView({ state, article, related, relatedLoading = f
             ) : related.length > 0 ? (
               <section aria-labelledby="library-related" className="flex min-w-0 flex-col gap-3">
                 <h2 id="library-related" className="m-0 text-base font-bold text-ink">
-                  {article.category ? `More on ${article.category}` : "Related reads"}
+                  {article.category ? `More on ${article.categoryLabel}` : "Related reads"}
                 </h2>
                 <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-1">
                   {related.map((item) => (
