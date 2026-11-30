@@ -5,10 +5,14 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useQueryData } from "../core/useQueryData";
 import { useAuth } from "../auth/useAuth";
 import { useAuthStore } from "@/stores/auth.store";
+import { useLibraryLanguage } from "@/stores/library-language.store";
 import {
+  fetchHealthLibraryCategories,
   fetchHealthLibraryOverview,
   fetchHealthLibraryPost,
   fetchHealthLibraryPosts,
+  type HealthLibraryCategory,
+  type HealthLibraryLanguage,
   type HealthLibraryList,
   type HealthLibraryListFilters,
   type HealthLibraryOverview,
@@ -16,6 +20,8 @@ import {
 } from "@/lib/actions/health-library.server";
 
 export type {
+  HealthLibraryCategory,
+  HealthLibraryLanguage,
   HealthLibraryList,
   HealthLibraryListFilters,
   HealthLibraryMediaType,
@@ -25,7 +31,7 @@ export type {
   HealthLibraryTab,
 } from "@/lib/actions/health-library.server";
 
-/** Query keys for the health library. Clinic-aware: posts belong to one clinic. */
+/** Query keys for the health library. Clinic-aware (posts belong to one clinic) and language-aware. */
 export const healthLibraryKeys = {
   all: ["healthLibrary"] as const,
   list: (clinicId: string | undefined, filters: HealthLibraryListFilters = {}) =>
@@ -33,6 +39,7 @@ export const healthLibraryKeys = {
       "healthLibrary",
       "list",
       clinicId,
+      filters.lang ?? null,
       filters.tab ?? null,
       filters.mediaType ?? null,
       filters.category?.trim() || null,
@@ -40,9 +47,21 @@ export const healthLibraryKeys = {
       filters.limit ?? null,
       filters.offset ?? 0,
     ] as const,
-  detail: (clinicId: string | undefined, id: string) => ["healthLibrary", "detail", clinicId, id] as const,
-  overview: (clinicId: string | undefined) => ["healthLibrary", "overview", clinicId] as const,
+  detail: (clinicId: string | undefined, id: string, lang?: HealthLibraryLanguage) =>
+    ["healthLibrary", "detail", clinicId, id, lang ?? null] as const,
+  overview: (clinicId: string | undefined, lang?: HealthLibraryLanguage) =>
+    ["healthLibrary", "overview", clinicId, lang ?? null] as const,
+  categories: (clinicId: string | undefined, lang?: HealthLibraryLanguage) =>
+    ["healthLibrary", "categories", clinicId, lang ?? null] as const,
 };
+
+/** A post whose translation is still being made comes back as PENDING: look again shortly. */
+const PENDING_RETRY_MS = 20 * 1000;
+const MAX_PENDING_RETRIES = 6;
+const pendingRefetch = (posts: ReadonlyArray<HealthLibraryPost | null | undefined>, updates: number) =>
+  updates <= MAX_PENDING_RETRIES && posts.some((post) => post?.translationStatus === "PENDING")
+    ? PENDING_RETRY_MS
+    : false;
 
 export type UseHealthLibraryOptions = {
   enabled?: boolean;
@@ -93,10 +112,12 @@ const libraryRetry = (failureCount: number, error: Error) => {
  * strip or page can show its empty state without special cases.
  */
 export const useHealthLibrary = (
-  filters: HealthLibraryListFilters = {},
+  baseFilters: HealthLibraryListFilters = {},
   options: UseHealthLibraryOptions = {}
 ) => {
   const { userId, clinicId, isAuthRefreshing } = useLibraryScope();
+  const lang = useLibraryLanguage();
+  const filters: HealthLibraryListFilters = { ...baseFilters, lang: baseFilters.lang ?? lang };
 
   return useQueryData<HealthLibraryList>(
     healthLibraryKeys.list(clinicId, filters),
@@ -122,6 +143,7 @@ export const useHealthLibrary = (
       refetchOnReconnect: !isAuthRefreshing,
       retry: libraryRetry,
       placeholderData: keepPreviousData,
+      refetchInterval: (query) => pendingRefetch(query.state.data?.items ?? [], query.state.dataUpdateCount),
     }
   );
 };
@@ -133,11 +155,12 @@ export const useHealthLibrary = (
 export const useHealthLibraryItem = (id: string | undefined, options: UseHealthLibraryOptions = {}) => {
   const { userId, clinicId, isAuthRefreshing } = useLibraryScope();
   const postId = String(id || "").trim();
+  const lang = useLibraryLanguage();
 
   return useQueryData<HealthLibraryPost | null>(
-    healthLibraryKeys.detail(clinicId, postId),
+    healthLibraryKeys.detail(clinicId, postId, lang),
     async () => {
-      const result = await fetchHealthLibraryPost(postId);
+      const result = await fetchHealthLibraryPost(postId, lang);
       if (!result.success) {
         if (
           result.code === "UNAUTHENTICATED" ||
@@ -158,6 +181,7 @@ export const useHealthLibraryItem = (id: string | undefined, options: UseHealthL
       refetchOnWindowFocus: false,
       refetchOnReconnect: !isAuthRefreshing,
       retry: libraryRetry,
+      refetchInterval: (query) => pendingRefetch([query.state.data], query.state.dataUpdateCount),
     }
   );
 };
@@ -169,11 +193,12 @@ export const useHealthLibraryItem = (id: string | undefined, options: UseHealthL
  */
 export const useHealthLibraryOverview = (options: UseHealthLibraryOptions = {}) => {
   const { userId, clinicId, isAuthRefreshing } = useLibraryScope();
+  const lang = useLibraryLanguage();
 
   return useQueryData<HealthLibraryOverview>(
-    healthLibraryKeys.overview(clinicId),
+    healthLibraryKeys.overview(clinicId, lang),
     async () => {
-      const result = await fetchHealthLibraryOverview();
+      const result = await fetchHealthLibraryOverview(lang);
       if (!result.success) {
         if (
           result.code === "UNAUTHENTICATED" ||
@@ -183,6 +208,42 @@ export const useHealthLibraryOverview = (options: UseHealthLibraryOptions = {}) 
           return EMPTY_OVERVIEW;
         }
         throw new Error(result.error || "Failed to fetch the health library");
+      }
+      return result.data;
+    },
+    {
+      enabled: (options.enabled ?? true) && !!userId,
+      staleTime: 5 * 60 * 1000,
+      gcTime: 15 * 60 * 1000,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: !isAuthRefreshing,
+      retry: libraryRetry,
+    }
+  );
+};
+
+/**
+ * The clinic's treatment-type categories that have something to read, in the clinic's order and
+ * labelled in the reading language. Empty when there is no session/clinic yet or the backend
+ * has no categories endpoint (the pages then use the posts' own categories).
+ */
+export const useHealthLibraryCategories = (options: UseHealthLibraryOptions = {}) => {
+  const { userId, clinicId, isAuthRefreshing } = useLibraryScope();
+  const lang = useLibraryLanguage();
+
+  return useQueryData<HealthLibraryCategory[]>(
+    healthLibraryKeys.categories(clinicId, lang),
+    async () => {
+      const result = await fetchHealthLibraryCategories(lang);
+      if (!result.success) {
+        if (
+          result.code === "UNAUTHENTICATED" ||
+          result.code === "CLINIC_CONTEXT_REQUIRED" ||
+          result.code === "FORBIDDEN"
+        ) {
+          return [];
+        }
+        throw new Error(result.error || "Failed to fetch the library categories");
       }
       return result.data;
     },

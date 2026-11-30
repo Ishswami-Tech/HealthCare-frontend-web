@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DashboardPageShell } from "@/components/dashboard/DashboardPageShell";
 import type { TbdOption } from "@/components/tbd";
 import { useAuth } from "@/hooks/auth/useAuth";
-import { useHealthLibrary, useHealthLibraryOverview } from "@/hooks/query/useHealthLibrary";
+import {
+  useHealthLibrary,
+  useHealthLibraryCategories,
+  useHealthLibraryOverview,
+} from "@/hooks/query/useHealthLibrary";
 import type { HealthLibraryListFilters } from "@/lib/actions/health-library.server";
 import {
   PatientLibraryView,
@@ -22,6 +26,7 @@ import {
   SHELF_LABEL,
   authorDisplayName,
   buildTopics,
+  libraryTopicHref,
   mostRead,
   parseLibraryTab,
   parsePage,
@@ -69,6 +74,7 @@ export default function PatientLibraryContent() {
   }, [searchText, query, tab, goTo]);
 
   const overview = useHealthLibraryOverview();
+  const categories = useHealthLibraryCategories();
 
   const listMode = tab !== "all" || query.length > 0;
   const listFilters = useMemo<HealthLibraryListFilters>(
@@ -105,10 +111,10 @@ export default function PatientLibraryContent() {
     return {
       featured,
       shelves,
-      topics: buildTopics(latest),
+      topics: buildTopics(latest, categories.data ?? []),
       mostRead: mostRead(latest, MOST_READ_SIZE).map(toCardItem),
     };
-  }, [overview.data]);
+  }, [overview.data, categories.data]);
 
   // Practices is a real shelf of the API, but it is only offered once it has something on it.
   const tabs = useMemo<TbdOption<LibraryTabKey>[]>(() => {
@@ -175,6 +181,7 @@ export default function PatientLibraryContent() {
         topics={model.topics}
         shelves={model.shelves}
         listing={listing}
+        onTopicSelect={(name) => router.push(libraryTopicHref(name))}
       />
     </DashboardPageShell>
   );

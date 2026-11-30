@@ -331,12 +331,22 @@ export function resolveCoverUrl(post: Pick<HealthLibraryPost, "coverImageUrl" | 
 export interface LibraryTopic {
   /** The category exactly as the clinic wrote it (first spelling seen). */
   name: string;
+  /** The category in the reading language (the clinic's label, else `name`). */
+  label: string;
   href: string;
   count: number;
 }
 
 /** Distinct categories of the given posts, the busiest first. Matching ignores case. */
-export function buildTopics(posts: HealthLibraryPost[]): LibraryTopic[] {
+/**
+ * Topics of `posts`. With the clinic's category list (treatment types, in its order and
+ * labelled in the reading language) its categories come first in that order; any other
+ * category the posts use follows, most posts first.
+ */
+export function buildTopics(
+  posts: HealthLibraryPost[],
+  categories: ReadonlyArray<{ name: string; label: string }> = [],
+): LibraryTopic[] {
   const byKey = new Map<string, LibraryTopic>();
   for (const post of posts) {
     const name = String(post.category ?? "").trim();
@@ -344,9 +354,17 @@ export function buildTopics(posts: HealthLibraryPost[]): LibraryTopic[] {
     const key = name.toLowerCase();
     const known = byKey.get(key);
     if (known) known.count += 1;
-    else byKey.set(key, { name, href: libraryTopicHref(name), count: 1 });
+    else byKey.set(key, { name, label: name, href: libraryTopicHref(name), count: 1 });
   }
-  return [...byKey.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const rank = new Map(categories.map((category, index) => [category.name.trim().toLowerCase(), index] as const));
+  for (const category of categories) {
+    const topic = byKey.get(category.name.trim().toLowerCase());
+    if (topic && category.label?.trim()) topic.label = category.label.trim();
+  }
+  const order = (topic: LibraryTopic) => rank.get(topic.name.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+  return [...byKey.values()].sort(
+    (a, b) => order(a) - order(b) || b.count - a.count || a.name.localeCompare(b.name),
+  );
 }
 
 /** The posts people opened most, at most `size`. Posts nobody opened are left out. */
@@ -482,6 +500,10 @@ export interface LibraryArticle {
   id: string;
   title: string;
   category: string;
+  /** The category in the reading language. */
+  categoryLabel: string;
+  /** "Automatically translated from Marathi" and similar; null when shown as written. */
+  languageNote: string | null;
   topicHref: string;
   /** "6 min read", or "Video · 8:24" for a video. */
   lengthLabel: string;
@@ -507,6 +529,8 @@ export function toArticle(post: HealthLibraryPost): LibraryArticle {
     id: post.id,
     title: post.title,
     category,
+    categoryLabel: category,
+    languageNote: null,
     topicHref: category ? libraryTopicHref(category) : LIBRARY_HREF,
     lengthLabel: isVideo ? ["Video", length || readTime].filter(Boolean).join(" · ") : readTime,
     isVideo,
