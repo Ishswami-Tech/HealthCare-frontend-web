@@ -15,7 +15,9 @@
  *   User <id> does not have access to clinic <id>", "Clinic authentication
  *   mismatch", "User ID missing from token") and, when the denied clinic is named,
  *   only when it is the session's own clinic - a request explicitly scoped to some
- *   other clinic is a permission error, not a dead session;
+ *   other clinic is a permission error, not a dead session. Likewise, any 403 on a
+ *   request that explicitly targets a clinic other than the session's (super-admin
+ *   cross-clinic calls) is a permission error, whatever its message;
  * - user-not-found on the caller's own profile endpoint ends it.
  * Everything else (RBAC "Access denied for clinic", validation, 404s elsewhere) is
  * a normal error.
@@ -32,6 +34,12 @@ export interface SessionFailureInput {
   endpoint?: string | undefined;
   /** Clinic bound to the current session (clinic_id cookie / session user). */
   sessionClinicId?: string | undefined;
+  /**
+   * Clinic the request explicitly targeted (the caller's `clinicId` option / X-Clinic-ID).
+   * When it differs from `sessionClinicId`, a 403 is about that other clinic and never
+   * ends the session.
+   */
+  requestClinicId?: string | undefined;
 }
 
 /** Code the frontend raises once it has decided a session is over. */
@@ -80,6 +88,15 @@ function deniedClinicId(message: string): string | undefined {
   return ids && ids.length > 0 ? ids[ids.length - 1]?.toLowerCase() : undefined;
 }
 
+function sameClinic(a: string | undefined, b: string | undefined): boolean {
+  return a?.trim().toLowerCase() === b?.trim().toLowerCase();
+}
+
+/** True when the request named a clinic and the session is bound to a different one. */
+function isCrossClinicRequest(requestClinicId: string | undefined, sessionClinicId: string | undefined): boolean {
+  return Boolean(requestClinicId?.trim() && sessionClinicId?.trim() && !sameClinic(requestClinicId, sessionClinicId));
+}
+
 function isForeignClinicDenial(message: string, sessionClinicId: string | undefined): boolean {
   const denied = deniedClinicId(message);
   const own = sessionClinicId?.trim().toLowerCase();
@@ -107,6 +124,9 @@ export function classifySessionFailure(input: SessionFailureInput): SessionFailu
   }
 
   if (status === 403) {
+    if (isCrossClinicRequest(input.requestClinicId, input.sessionClinicId)) {
+      return 'other';
+    }
     const sessionShaped = SESSION_403_MESSAGES.some((pattern) => pattern.test(message));
     if (sessionShaped && !isForeignClinicDenial(message, input.sessionClinicId)) {
       return 'session-ended';
@@ -125,7 +145,7 @@ export function classifySessionFailure(input: SessionFailureInput): SessionFailu
 /** Reads status / code / message off an ApiError, axios-style error or plain object. */
 export function toSessionFailureInput(
   error: unknown,
-  context: Pick<SessionFailureInput, 'endpoint' | 'sessionClinicId'> = {}
+  context: Pick<SessionFailureInput, 'endpoint' | 'sessionClinicId' | 'requestClinicId'> = {}
 ): SessionFailureInput {
   const base: SessionFailureInput = { ...context };
   if (typeof error === 'string') return { ...base, message: error };

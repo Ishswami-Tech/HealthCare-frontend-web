@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useReducer } from "react";
+import { Loader2, Bell, CreditCard, Globe, KeyRound, Palette, Save, Shield } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,10 +23,9 @@ import {
   useGlobalVideoProviderSetting,
   useUpdateGlobalVideoProviderSetting,
 } from "@/hooks/query/useVideoProviderSettings";
-import { Loader2, Bell, CreditCard, Globe, KeyRound, Palette, Save, Shield } from "lucide-react";
-import { ReviewLoginSettings } from "./_components/ReviewLoginSettings";
-import { PaymentProviderSettings } from "@/components/clinic-admin/PaymentProviderSettings";
+import { PaymentProviderSettings } from "@/components/payments/PaymentProviderSettings";
 import { showSuccessToast, showErrorToast, TOAST_IDS } from "@/hooks/utils/use-toast";
+import { ReviewLoginSettings } from "./_components/ReviewLoginSettings";
 import type { ClinicWithRelations } from "@/types/clinic.types";
 import type { VideoProviderType } from "@/types/video.types";
 
@@ -762,11 +762,13 @@ export default function SuperAdminSettings() {
           {/* Payment gateway (Cashfree / Razorpay / PhonePe…) for the clinic picked above. The web
               checkout and the mobile app both use whatever is saved here; nothing is hard-coded. */}
           {selectedClinic?.id ? (
-            <PaymentProviderSettings
-              key={selectedClinic.id}
-              clinicId={selectedClinic.id}
-              currency={selectedClinic.currency || "INR"}
-            />
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                This tab saves with its own &ldquo;Save provider&rdquo; button below, not &ldquo;Save All Changes&rdquo;.
+              </p>
+              {/* No `currency`: the stored default currency is left untouched from here. */}
+              <PaymentProviderSettings key={selectedClinic.id} clinicId={selectedClinic.id} />
+            </div>
           ) : (
             <Card>
               <CardContent className="py-6 text-sm text-muted-foreground">

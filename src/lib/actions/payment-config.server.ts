@@ -8,6 +8,8 @@ export type PaymentProviderStatus = {
   priority?: number;
   hasCredentials: boolean;
   providerName: string;
+  /** Non-secret gateway mode (e.g. 'sandbox' | 'production'); absent on older backends. */
+  environment?: string;
 };
 
 export type ClinicPaymentConfig = {

@@ -34,7 +34,7 @@ import {
 } from "@/components/dashboard/DashboardPageShell";
 import { ClinicAdminShortcuts } from "@/components/clinic-admin/ClinicAdminShortcuts";
 import { OperatingWindowsEditor } from "@/components/dashboard/OperatingWindowsEditor";
-import { PaymentProviderSettings } from "@/components/clinic-admin/PaymentProviderSettings";
+import { PaymentProviderSettings } from "@/components/payments/PaymentProviderSettings";
 import { AbdmSettings } from "./_components/AbdmSettings";
 import { BookableServicesSettings } from "./_components/BookableServicesSettings";
 import { BookingDaysWalkInSettings } from "./_components/BookingDaysWalkInSettings";

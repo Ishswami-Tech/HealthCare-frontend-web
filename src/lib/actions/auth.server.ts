@@ -1903,7 +1903,8 @@ export async function authenticatedApi<T = unknown>(
  * session's clinic) clears the auth cookies and is re-thrown as one 401 with the
  * shared "session ended" message, which the client recognises and turns into a
  * redirect to login. Anything else - transient 5xx / network, RBAC 403s, a 403
- * for a clinic other than the session's - returns untouched so callers keep the
+ * for a clinic other than the session's (named in the message, or the request's
+ * explicit clinicId) - returns untouched so callers keep the
  * session and show their normal error state.
  */
 async function endSessionIfDefinitive(
@@ -1918,11 +1919,15 @@ async function endSessionIfDefinitive(
     sessionClinicId = undefined;
   }
 
+  const requestClinicId = normalizeClinicId(explicitClinicId) || undefined;
   const kind = classifySessionFailure(
     toSessionFailureInput(error, {
       endpoint,
       // Without a clinic cookie the backend checked the clinic named in the request (if any).
-      sessionClinicId: sessionClinicId || normalizeClinicId(explicitClinicId) || undefined,
+      sessionClinicId: sessionClinicId || requestClinicId,
+      // A 403 for a clinic other than the session's (super-admin cross-clinic call) is a
+      // permission error for that clinic, never a reason to log the user out.
+      requestClinicId,
     })
   );
   if (kind !== 'session-ended') return;
