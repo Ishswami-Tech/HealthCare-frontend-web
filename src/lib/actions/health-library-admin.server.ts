@@ -11,6 +11,7 @@ import {
   type ActionResult,
 } from './_shared';
 import { API_ENDPOINTS } from '../config/config';
+import { locales } from '../i18n/config';
 import type {
   HealthLibraryCategory,
   HealthLibraryLanguage,
@@ -24,7 +25,7 @@ import type {
  * and the post and translation routes to those plus RECEPTIONIST; it stays the real boundary.
  *
  *   POST   health-library/categories                       add (missing hi/mr names are machine-translated)
- *   PATCH  health-library/categories/:id                   rename (moves its posts) / names / order
+ *   PATCH  health-library/categories/:id                   rename (moves its posts) / names (replaces all) / order
  *   DELETE health-library/categories/:id                   delete an empty category (409 otherwise)
  *   PATCH  health-library/:id                              post language / category
  *   GET    health-library/:id/translations                 the post's translations
@@ -113,12 +114,21 @@ export async function deleteHealthLibraryCategory(id: string): Promise<ActionRes
   return result.success ? actionSuccess(null) : result;
 }
 
-/** Sets the language a post is written in and/or its category. */
+/**
+ * Sets the language a post is written in and/or its category. Only those two fields are sent
+ * (the PATCH route accepts every post field), whatever else the caller's object carries.
+ */
 export async function updateHealthLibraryPostMeta(
   id: string,
   input: { language?: HealthLibraryLanguage; category?: string }
 ): Promise<ActionResult<HealthLibraryPost>> {
-  return send(API_ENDPOINTS.HEALTH_LIBRARY.GET_BY_ID(id), 'PATCH', 'Library item', input);
+  const language = (locales as readonly string[]).includes(String(input.language)) ? input.language : undefined;
+  const category = typeof input.category === 'string' ? input.category.trim() : '';
+  if (!language && !category) return actionFailure('Choose a language or a category', 'UNKNOWN');
+  return send(API_ENDPOINTS.HEALTH_LIBRARY.GET_BY_ID(id), 'PATCH', 'Library item', {
+    ...(language ? { language } : {}),
+    ...(category ? { category } : {}),
+  });
 }
 
 export async function fetchHealthLibraryTranslations(

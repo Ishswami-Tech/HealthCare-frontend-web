@@ -17,34 +17,27 @@ import {
   SideDrawerBody,
   SkeletonRows,
   Surface,
+  fieldAria,
 } from "@/components/tbd";
 import {
+  useAddLibraryCategories,
   useDeleteLibraryCategory,
   useSaveLibraryCategory,
   useStaffLibraryCategories,
 } from "@/hooks/query/useHealthLibraryAdmin";
+import useZodForm from "@/hooks/utils/useZodForm";
 import type { HealthLibraryCategory } from "@/lib/actions/health-library.server";
-import { STARTER_CATEGORIES, sameName } from "./library-staff.logic";
-
-interface Draft {
-  id?: string;
-  name: string;
-  hi: string;
-  mr: string;
-  sortOrder: string;
-}
-
-const EMPTY_DRAFT: Draft = { name: "", hi: "", mr: "", sortOrder: "" };
-
-function toDraft(category: HealthLibraryCategory): Draft {
-  return {
-    ...(category.id ? { id: category.id } : {}),
-    name: category.name,
-    hi: category.names?.hi ?? "",
-    mr: category.names?.mr ?? "",
-    sortOrder: category.id ? String(category.sortOrder) : "",
-  };
-}
+import { sameCategory } from "@/app/(dashboard)/patient/library/_components/library.language";
+import {
+  EMPTY_CATEGORY_DRAFT,
+  MAX_CATEGORY_SORT_ORDER,
+  STARTER_CATEGORIES,
+  categoryFormSchema,
+  categoryInput,
+  starterSortOrders,
+  toCategoryDraft,
+  type CategoryDraft,
+} from "./library-staff.logic";
 
 /**
  * The clinic's treatment types. Patients filter the library by these; only categories with
@@ -53,46 +46,30 @@ function toDraft(category: HealthLibraryCategory): Draft {
  */
 export function CategoriesPanel() {
   const categories = useStaffLibraryCategories();
-  const save = useSaveLibraryCategory();
   const remove = useDeleteLibraryCategory();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const addMany = useAddLibraryCategories();
+  const [draft, setDraft] = useState<CategoryDraft | null>(null);
+  const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<HealthLibraryCategory | null>(null);
-  const [addingStarters, setAddingStarters] = useState(false);
 
   const list = categories.data ?? [];
   const listed = list.filter((category) => category.id);
-  const missingStarters = STARTER_CATEGORIES.filter((starter) => !listed.some((c) => sameName(c.name, starter.name)));
+  const missingStarters = STARTER_CATEGORIES.filter(
+    (starter) => !listed.some((category) => sameCategory(category.name, starter.name))
+  );
 
-  const submit = async () => {
-    if (!draft || !draft.name.trim()) return;
-    const order = Number.parseInt(draft.sortOrder, 10);
-    const names = {
-      ...(draft.hi.trim() ? { hi: draft.hi.trim() } : {}),
-      ...(draft.mr.trim() ? { mr: draft.mr.trim() } : {}),
-    };
-    await save.mutateAsync({
-      ...(draft.id ? { id: draft.id } : {}),
-      input: { name: draft.name.trim(), names, ...(Number.isFinite(order) ? { sortOrder: order } : {}) },
-    });
-    setDraft(null);
-  };
-
-  const addStarters = async () => {
-    setAddingStarters(true);
-    try {
-      const start = listed.reduce((max, c) => Math.max(max, c.sortOrder), 0);
-      for (const [index, starter] of missingStarters.entries()) {
-        await save.mutateAsync({
-          input: {
-            name: starter.name,
-            names: { hi: starter.hi, mr: starter.mr },
-            sortOrder: start + (index + 1) * 10,
-          },
-        });
-      }
-    } finally {
-      setAddingStarters(false);
-    }
+  const addStarters = () => {
+    const orders = starterSortOrders(
+      listed.map((category) => category.sortOrder),
+      missingStarters.length
+    );
+    addMany.mutate(
+      missingStarters.map((starter, index) => ({
+        name: starter.name,
+        names: { hi: starter.hi, mr: starter.mr },
+        sortOrder: orders[index] ?? MAX_CATEGORY_SORT_ORDER,
+      }))
+    );
   };
 
   if (categories.error && !categories.data) {
@@ -108,21 +85,21 @@ export function CategoriesPanel() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2.5">
-        <Button size="md" onClick={() => setDraft({ ...EMPTY_DRAFT })}>
+        <Button size="md" onClick={() => setDraft(EMPTY_CATEGORY_DRAFT)}>
           <Plus aria-hidden="true" /> Add category
         </Button>
         {missingStarters.length > 0 ? (
-          <Button variant="outline" size="md" disabled={addingStarters} onClick={() => void addStarters()}>
+          <Button variant="outline" size="md" disabled={addMany.isPending} onClick={addStarters}>
             <Sparkles aria-hidden="true" />
-            {addingStarters ? "Adding…" : `Add the starter list (${missingStarters.length})`}
+            {addMany.isPending ? "Adding…" : `Add the starter list (${missingStarters.length})`}
           </Button>
         ) : null}
       </div>
 
       <Note tone="blue">
         Patients see a category only when it has published posts, in the order below and in their
-        reading language. Hindi and Marathi names left empty are translated automatically when
-        translation is switched on.
+        reading language. When you add a category, Hindi and Marathi names left empty are translated
+        automatically if translation is switched on.
       </Note>
 
       <Surface>
@@ -150,7 +127,7 @@ export function CategoriesPanel() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setDraft(toDraft(category))}
+                    onClick={() => setDraft(toCategoryDraft(category))}
                     aria-label={category.id ? `Edit ${category.name}` : `Add ${category.name} to the list`}
                   >
                     {category.id ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}
@@ -176,7 +153,7 @@ export function CategoriesPanel() {
       <SideDrawer
         open={draft !== null}
         onClose={() => setDraft(null)}
-        busy={save.isPending}
+        busy={busy}
         title={draft?.id ? "Edit category" : "Add category"}
         description={
           draft?.id
@@ -185,52 +162,12 @@ export function CategoriesPanel() {
         }
       >
         {draft ? (
-          <>
-            <SideDrawerBody>
-              <Field label="Name (English)" htmlFor="category-name" required>
-                <Input
-                  id="category-name"
-                  value={draft.name}
-                  maxLength={60}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                />
-              </Field>
-              <Field label="Hindi name" htmlFor="category-hi" hint="Leave empty to translate automatically.">
-                <Input
-                  id="category-hi"
-                  value={draft.hi}
-                  maxLength={60}
-                  lang="hi"
-                  onChange={(event) => setDraft({ ...draft, hi: event.target.value })}
-                />
-              </Field>
-              <Field label="Marathi name" htmlFor="category-mr" hint="Leave empty to translate automatically.">
-                <Input
-                  id="category-mr"
-                  value={draft.mr}
-                  maxLength={60}
-                  lang="mr"
-                  onChange={(event) => setDraft({ ...draft, mr: event.target.value })}
-                />
-              </Field>
-              <Field label="Position" htmlFor="category-order" hint="Lower numbers come first.">
-                <Input
-                  id="category-order"
-                  inputMode="numeric"
-                  value={draft.sortOrder}
-                  onChange={(event) => setDraft({ ...draft, sortOrder: event.target.value.replace(/\D/g, "") })}
-                />
-              </Field>
-            </SideDrawerBody>
-            <SideDrawerActions>
-              <Button variant="outline" size="md" disabled={save.isPending} onClick={() => setDraft(null)}>
-                Cancel
-              </Button>
-              <Button size="md" disabled={save.isPending || !draft.name.trim()} onClick={() => void submit()}>
-                {save.isPending ? "Saving…" : "Save"}
-              </Button>
-            </SideDrawerActions>
-          </>
+          <CategoryForm
+            key={draft.id ?? `new-${draft.values.name}`}
+            draft={draft}
+            onBusyChange={setBusy}
+            onDone={() => setDraft(null)}
+          />
         ) : null}
       </SideDrawer>
 
@@ -248,11 +185,94 @@ export function CategoriesPanel() {
         tone="danger"
         busy={remove.isPending}
         confirmDisabled={!deleting || deleting.postCount > 0}
-        onConfirm={async () => {
-          if (deleting?.id) await remove.mutateAsync(deleting.id);
-          setDeleting(null);
+        onConfirm={() => {
+          if (!deleting?.id) return;
+          // Stays open on failure (the hook shows the error).
+          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) });
         }}
       />
     </>
+  );
+}
+
+/** Add / edit form of one category (zod-validated; see `categoryFormSchema`). */
+function CategoryForm({
+  draft,
+  onBusyChange,
+  onDone,
+}: {
+  draft: CategoryDraft;
+  onBusyChange: (busy: boolean) => void;
+  onDone: () => void;
+}) {
+  const save = useSaveLibraryCategory();
+  const editing = draft.id !== null;
+  const form = useZodForm(
+    categoryFormSchema,
+    (values) => {
+      const input = categoryInput(draft, values);
+      onBusyChange(true);
+      save.mutate(
+        {
+          ...(draft.id ? { id: draft.id } : {}),
+          input,
+          renamed: editing && !sameCategory(input.name, draft.values.name),
+        },
+        {
+          onSuccess: onDone,
+          onSettled: () => onBusyChange(false),
+        }
+      );
+    },
+    draft.values
+  );
+  const { errors } = form.formState;
+  // Only adding fills in missing names automatically (the backend translates on create only).
+  const nameHint = editing ? undefined : "Leave empty to translate automatically.";
+
+  return (
+    <form className="contents" noValidate onSubmit={(event) => void form.onFormSubmit(event)}>
+      <SideDrawerBody>
+        <Field label="Name (English)" htmlFor="category-name" required error={errors.name?.message}>
+          <Input {...fieldAria("category-name", errors.name?.message)} maxLength={60} {...form.register("name")} />
+        </Field>
+        <Field label="Hindi name" htmlFor="category-hi" hint={nameHint} error={errors.hi?.message}>
+          <Input
+            {...fieldAria("category-hi", errors.hi?.message, !!nameHint)}
+            maxLength={60}
+            lang="hi"
+            {...form.register("hi")}
+          />
+        </Field>
+        <Field label="Marathi name" htmlFor="category-mr" hint={nameHint} error={errors.mr?.message}>
+          <Input
+            {...fieldAria("category-mr", errors.mr?.message, !!nameHint)}
+            maxLength={60}
+            lang="mr"
+            {...form.register("mr")}
+          />
+        </Field>
+        <Field
+          label="Position"
+          htmlFor="category-order"
+          hint={`Lower numbers come first (0 to ${MAX_CATEGORY_SORT_ORDER}).`}
+          error={errors.sortOrder?.message}
+        >
+          <Input
+            {...fieldAria("category-order", errors.sortOrder?.message, true)}
+            inputMode="numeric"
+            {...form.register("sortOrder")}
+          />
+        </Field>
+      </SideDrawerBody>
+      <SideDrawerActions>
+        <Button type="button" variant="outline" size="md" disabled={save.isPending} onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" size="md" disabled={save.isPending}>
+          {save.isPending ? "Saving…" : "Save"}
+        </Button>
+      </SideDrawerActions>
+    </form>
   );
 }

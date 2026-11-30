@@ -272,7 +272,7 @@ export function getProtectedRouteRoles(path: string): Role[] {
 
   // Staff Health Library (categories, post language, translations). Mirrors the backend:
   // categories are DOCTOR / CLINIC_ADMIN / SUPER_ADMIN. Patients read through /patient/library.
-  if (matchesPrefix(path, '/health-library')) return [
+  if (matchesPrefix(path, ROUTES.STAFF_HEALTH_LIBRARY)) return [
     Role.SUPER_ADMIN, Role.CLINIC_ADMIN, Role.DOCTOR,
   ];
 

@@ -70,7 +70,8 @@ const EMPTY_OVERVIEW: HealthLibraryOverview = {
   courses: EMPTY_LIST,
 };
 
-function useLibraryScope() {
+/** Who is asking and for which clinic (shared with the staff library hooks). */
+export function useLibraryScope() {
   const { session } = useAuth();
   const isAuthRefreshing = useAuthStore((state) => state.isRefreshing);
   const sessionUser = session?.user as
