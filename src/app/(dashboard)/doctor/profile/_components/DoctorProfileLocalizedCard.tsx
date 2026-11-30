@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Globe, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { PROFILE_LABEL, ProfileCard, ProfileField } from "./DoctorProfileParts";
 import {
@@ -79,11 +80,12 @@ export function DoctorProfileLocalizedCard({ value, onChange }: DoctorProfileLoc
             onChange={(e) => updateGroup({ headline: e.target.value })}
           />
         </ProfileField>
-        <ProfileField label="Services (comma-separated)" htmlFor={`localized-services-${active}`}>
-          <Input
+        <ProfileField label="Services (one per line)" htmlFor={`localized-services-${active}`}>
+          <Textarea
             id={`localized-services-${active}`}
             value={group.services}
-            placeholder="Infertility, Autism"
+            rows={3}
+            placeholder={"Infertility\nAutism"}
             aria-invalid={servicesError ? true : undefined}
             aria-describedby={`localized-services-${active}-hint`}
             onChange={(e) => updateGroup({ services: e.target.value })}

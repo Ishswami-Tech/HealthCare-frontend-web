@@ -22,7 +22,7 @@ export interface LocalizedLanguageDraft {
   name: string;
   headline: string;
   highlights: LocalizedHighlightDraft[];
-  /** Services as typed: comma-separated labels ("Infertility, Autism"). */
+  /** Services as typed: one per line (a service name may itself contain a comma). */
   services: string;
 }
 
@@ -33,17 +33,20 @@ export const SERVICES_LIMITS = { max: 20, labelMax: 60 } as const;
 
 const emptyLanguage = (): LocalizedLanguageDraft => ({ name: "", headline: "", highlights: [], services: "" });
 
-/** "Infertility, Autism" -> ["Infertility", "Autism"] (trimmed, no blanks or repeats). */
+/** One service per line -> labels (trimmed, inner spaces collapsed, no blanks or repeats). */
 export function parseServicesText(text: string): string[] {
-  return uniqueLabels(text.split(/[,\n]/));
+  return uniqueLabels(text.split("\n"));
 }
 
 /** A message when the typed services break the server limits, else null. */
 export function servicesTextError(text: string): string | null {
   const labels = parseServicesText(text);
   if (labels.length > SERVICES_LIMITS.max) return `At most ${SERVICES_LIMITS.max} services.`;
+  // Counted in characters (code points), as the server counts them.
   const long = labels.find((label) => Array.from(label).length > SERVICES_LIMITS.labelMax);
-  return long ? `Keep each service under ${SERVICES_LIMITS.labelMax} characters ("${long.slice(0, 20)}…").` : null;
+  if (!long) return null;
+  const preview = Array.from(long).slice(0, 20).join("");
+  return `Each service can be at most ${SERVICES_LIMITS.labelMax} characters ("${preview}…").`;
 }
 
 export function emptyLocalizedProfileDraft(): LocalizedProfileDraft {
@@ -61,7 +64,7 @@ export function toLocalizedProfileDraft(raw: unknown): LocalizedProfileDraft {
       name: entry.name ?? "",
       headline: entry.headline ?? "",
       highlights: (entry.highlights ?? []).map((item) => ({ icon: item.icon ?? "", text: item.text })),
-      services: (entry.services ?? []).join(", "),
+      services: (entry.services ?? []).join("\n"),
     };
   }
   return draft;

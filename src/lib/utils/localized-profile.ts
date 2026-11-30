@@ -27,13 +27,16 @@ export interface LocalizedDoctorText {
   services: string[];
 }
 
-/** Trimmed, non-empty labels without case-insensitive repeats, in order. */
+/**
+ * Non-empty labels without case-insensitive repeats, in order. Whitespace is collapsed and
+ * trimmed the same way the server normalises localizedProfile text.
+ */
 export function uniqueLabels(values: readonly unknown[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const value of values) {
     if (typeof value !== "string") continue;
-    const label = value.trim();
+    const label = value.replace(/\s+/g, " ").trim();
     const key = label.toLowerCase();
     if (!label || seen.has(key)) continue;
     seen.add(key);

@@ -363,6 +363,8 @@ export function DoctorProfileContent({
       return error ? `${label} services: ${error}` : null;
     }).find(Boolean);
     if (servicesProblem) {
+      // The field lives on the Professional tab: open it so the inline error is visible.
+      handleTabChange("professional");
       showErrorToast(servicesProblem, { id: TOAST_IDS.GLOBAL.ERROR });
       return false;
     }

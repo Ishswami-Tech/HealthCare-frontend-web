@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Award, ChevronDown, ChevronUp } from "lucide-react";
 
 /** Lines shown before "Show all". */
@@ -16,12 +16,13 @@ export function BookingDoctorHighlights({
   items: ReadonlyArray<{ icon?: string | undefined; text: string }>;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const listId = useId();
   if (items.length === 0) return null;
   const shown = showAll ? items : items.slice(0, PREVIEW);
   const hidden = items.length - PREVIEW;
   return (
     <div className="flex flex-col gap-2">
-      <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Recognitions">
+      <ul id={listId} className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Recognitions">
         {shown.map((item, index) => (
           <li key={`${index}-${item.text}`} className="flex items-center gap-2.5 text-[13px] leading-snug text-ink">
             <span
@@ -38,8 +39,9 @@ export function BookingDoctorHighlights({
         <button
           type="button"
           aria-expanded={showAll}
+          aria-controls={listId}
           onClick={() => setShowAll((value) => !value)}
-          className="inline-flex min-h-8 items-center gap-1 self-start rounded-md text-[13px] font-bold text-brand focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand/40"
+          className="inline-flex min-h-11 items-center gap-1 self-start rounded-md text-[13px] font-bold text-brand focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand/40"
         >
           {showAll ? "Show less" : `Show all ${items.length}`}
           {showAll ? (

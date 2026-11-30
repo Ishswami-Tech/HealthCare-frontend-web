@@ -12,12 +12,16 @@ describe("localized profile services", () => {
   it("round trips services through the draft and keeps them on save", () => {
     const loaded = { en: { headline: "Specialist", services: ["Infertility", "Autism"] } };
     const draft = toLocalizedProfileDraft(loaded);
-    assert.equal(draft.en.services, "Infertility, Autism");
+    assert.equal(draft.en.services, "Infertility\nAutism");
     assert.deepEqual(toLocalizedProfilePayload(draft), loaded);
   });
 
-  it("parses comma-separated text without blanks or repeats", () => {
-    assert.deepEqual(parseServicesText(" Infertility, autism ,, Autism\nPCOS"), ["Infertility", "autism", "PCOS"]);
+  it("parses one service per line without blanks or repeats, keeping commas inside a name", () => {
+    assert.deepEqual(parseServicesText(" Infertility\n\nautism\nAutism \nSkin,  hair care\nSkin, hair care"), [
+      "Infertility",
+      "autism",
+      "Skin, hair care",
+    ]);
   });
 
   it("a language with only services is still sent", () => {
@@ -27,8 +31,16 @@ describe("localized profile services", () => {
   });
 
   it("flags too many or over-long services", () => {
-    assert.equal(servicesTextError("Infertility, Autism"), null);
-    assert.match(servicesTextError(Array.from({ length: 21 }, (_, i) => `S${i}`).join(",")) ?? "", /At most 20/);
-    assert.match(servicesTextError("x".repeat(61)) ?? "", /under 60/);
+    assert.equal(servicesTextError("Infertility\nAutism"), null);
+    assert.match(servicesTextError(Array.from({ length: 21 }, (_, i) => `S${i}`).join("\n")) ?? "", /At most 20/);
+    assert.equal(servicesTextError("x".repeat(60)), null);
+    assert.match(servicesTextError("x".repeat(61)) ?? "", /at most 60/);
+  });
+
+  it("counts emoji as one character each, like the server", () => {
+    assert.equal(servicesTextError("😀".repeat(60)), null);
+    const message = servicesTextError("😀".repeat(61)) ?? "";
+    assert.match(message, /at most 60/);
+    assert.ok(!message.includes("\uFFFD") && Array.from(message).every((ch) => ch.length <= 2));
   });
 });

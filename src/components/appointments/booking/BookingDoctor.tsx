@@ -187,6 +187,7 @@ function BookingDoctorAbout({ doctor }: { doctor: BookingDoctorInfo }) {
         </p>
       ) : null}
       <BookingDoctorHighlights
+        key={doctor.name}
         items={profileHighlights.length > 0 ? profileHighlights : highlights.map((text) => ({ text }))}
       />
     </div>

@@ -12,7 +12,6 @@ import { formatSlotLabel } from "./format";
 import type {
   BookingDay,
   BookingDoctorInfo,
-  BookingHoursRow,
   BookingLayout,
   BookingLiveSync,
   BookingMode,
@@ -27,8 +26,6 @@ export interface BookingSlotStepViewProps {
   doctor: BookingDoctorInfo | null;
   /** The doctor is still being resolved: a skeleton instead of "No doctor selected". */
   doctorLoading?: boolean | undefined;
-  /** Rows of the weekly "Clinic timings" card; not shown here (the day's hours sit beside "Available slots"). */
-  hours?: BookingHoursRow[] | undefined;
   /** The picked day's hours ("2:00 PM – 5:00 PM"), shown beside "Available slots". */
   dayHours?: { label: string; openNow: boolean } | null | undefined;
   /** Date strip above the slots (page layout). */
@@ -114,21 +111,22 @@ function DateLiveSyncTitle({ liveSync }: { liveSync?: BookingLiveSync | null }) 
   );
 }
 
-/** The picked day's consultation hours; green while the clinic is open right now. */
+/** The picked day's consultation hours, with a visible "Open now" while the clinic is open. */
 function DayHoursPill({ hours }: { hours: { label: string; openNow: boolean } }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
         hours.openNow
           ? "bg-[#ecfdf5] text-[#065f46] dark:bg-emerald-950/30 dark:text-emerald-300"
           : "bg-[#f1f5f9] text-ink-soft dark:bg-well",
       )}
-      aria-label={`Consultation hours ${hours.label}${hours.openNow ? ", open now" : ""}`}
       data-testid="booking-day-hours"
     >
-      <Clock className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
+      <Clock className="size-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+      <span className="sr-only">Consultation hours </span>
       {hours.label}
+      {hours.openNow ? <span className="font-bold"> · Open now</span> : null}
     </span>
   );
 }
