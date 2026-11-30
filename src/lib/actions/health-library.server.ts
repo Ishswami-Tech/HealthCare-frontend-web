@@ -12,6 +12,7 @@ import {
   type ActionFailure,
 } from './_shared';
 import { API_ENDPOINTS } from '../config/config';
+import { locales, type SupportedLanguage } from '../i18n/config';
 
 /**
  * Health Library — wellness articles and videos written by the clinic.
@@ -31,14 +32,13 @@ import { API_ENDPOINTS } from '../config/config';
 export type HealthLibraryTab = 'ARTICLES' | 'GUIDES' | 'PRACTICES' | 'COURSES';
 export type HealthLibraryMediaType = 'ARTICLE' | 'VIDEO';
 export type HealthLibraryStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-/** Reading languages (ISO 639-1): English, Hindi, Marathi. */
-export type HealthLibraryLanguage = 'en' | 'hi' | 'mr';
+/** Reading languages: the app's own languages (English, Hindi, Marathi). */
+export type HealthLibraryLanguage = SupportedLanguage;
 /** ORIGINAL as written · MACHINE / MANUAL translation · PENDING (original shown, translation coming). */
 export type HealthLibraryTranslationStatus = 'ORIGINAL' | 'MACHINE' | 'MANUAL' | 'PENDING';
 
-const LANGUAGES: readonly HealthLibraryLanguage[] = ['en', 'hi', 'mr'];
 const isLanguage = (value: unknown): value is HealthLibraryLanguage =>
-  typeof value === 'string' && (LANGUAGES as readonly string[]).includes(value);
+  typeof value === 'string' && (locales as readonly string[]).includes(value);
 
 export interface HealthLibrarySection {
   heading: string;
@@ -72,6 +72,8 @@ export interface HealthLibraryPost {
   language?: HealthLibraryLanguage;
   originalLanguage?: HealthLibraryLanguage;
   translationStatus?: HealthLibraryTranslationStatus;
+  /** A clinic (MANUAL) translation made before the original was last edited; still shown. */
+  translationOutdated?: boolean;
 }
 
 /** Mirrors the backend `HealthLibraryCategoryResponse`. */
@@ -276,8 +278,9 @@ export async function fetchHealthLibraryPost(
 
 /**
  * The clinic's treatment-type categories that patients have something to read in, in the
- * clinic's order and labelled in `lang`. An older backend without the endpoint answers 404:
- * that resolves to an empty list so the library falls back to the posts' own categories.
+ * clinic's order and labelled in `lang`. An older backend without the endpoint answers 404
+ * (thrown by `authenticatedApi`): that resolves to an empty list so the library falls back to
+ * the posts' own categories.
  */
 export async function fetchHealthLibraryCategories(
   lang?: HealthLibraryLanguage
@@ -296,9 +299,6 @@ export async function fetchHealthLibraryCategories(
         cache: 'no-store',
       }
     );
-    if (status === 404) {
-      return actionSuccess([]);
-    }
     const failure = statusFailure(status, 'Health library categories');
     if (failure) {
       return failure;
@@ -308,6 +308,8 @@ export async function fetchHealthLibraryCategories(
       : [];
     return actionSuccess(items);
   } catch (error) {
-    return caughtFailure(error);
+    const failure = caughtFailure(error);
+    // An older backend has no categories route (it answers as an unknown post id).
+    return failure.code === 'NOT_FOUND' ? actionSuccess([]) : failure;
   }
 }

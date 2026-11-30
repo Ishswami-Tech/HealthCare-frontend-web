@@ -26,7 +26,6 @@ import {
   SHELF_LABEL,
   authorDisplayName,
   buildTopics,
-  libraryTopicHref,
   mostRead,
   parseLibraryTab,
   parsePage,
@@ -181,7 +180,6 @@ export default function PatientLibraryContent() {
         topics={model.topics}
         shelves={model.shelves}
         listing={listing}
-        onTopicSelect={(name) => router.push(libraryTopicHref(name))}
       />
     </DashboardPageShell>
   );

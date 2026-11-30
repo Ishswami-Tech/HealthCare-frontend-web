@@ -75,7 +75,7 @@ function SectionRow({ section, index }: { section: ArticleSection; index: number
 function Article({ article }: { article: LibraryArticle }) {
   const { icon: TopicIcon, tone } = topicLook(article.category);
   return (
-    <article className={ARTICLE_SHELL}>
+    <article className={ARTICLE_SHELL} {...(article.language ? { lang: article.language } : {})}>
       {article.video ? (
         <LibraryVideoPlayer
           source={article.video}
@@ -114,6 +114,12 @@ function Article({ article }: { article: LibraryArticle }) {
         {article.languageNote ? (
           <p className="m-0 self-start rounded-lg bg-mint-soft px-2.5 py-1 text-[13px] font-semibold text-brand">
             {article.languageNote}
+          </p>
+        ) : null}
+
+        {article.outdatedNote ? (
+          <p className="m-0 -mt-3 self-start text-[13px] font-semibold text-amber-700 dark:text-amber-300">
+            {article.outdatedNote}
           </p>
         ) : null}
 

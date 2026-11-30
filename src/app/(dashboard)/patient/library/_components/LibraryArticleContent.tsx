@@ -9,7 +9,7 @@ import {
   useHealthLibraryItem,
 } from "@/hooks/query/useHealthLibrary";
 import { useLibraryLanguage } from "@/stores/library-language.store";
-import { categoryLabeller, translationNote } from "./library.language";
+import { categoryLabeller, outdatedTranslationNote, translationNote } from "./library.language";
 import { showErrorToast, showSuccessToast } from "@/hooks/utils/use-toast";
 import { LibraryArticleView, type LibraryArticleState } from "./LibraryArticleView";
 import { toArticle, toCardItem } from "./library.logic";
@@ -38,6 +38,7 @@ export function LibraryArticleContent({ itemId }: { itemId: string }) {
       ...base,
       categoryLabel: categoryLabeller(categories.data)(base.category),
       languageNote: translationNote(post.translationStatus, post.originalLanguage, lang),
+      outdatedNote: outdatedTranslationNote(post.translationStatus, post.translationOutdated, lang),
     };
   }, [post, categories.data, lang]);
   const related = useMemo(

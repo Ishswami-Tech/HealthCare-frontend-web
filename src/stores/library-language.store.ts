@@ -1,33 +1,28 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import type { HealthLibraryLanguage } from "@/lib/actions/health-library.server";
+import { useLanguage } from "@/lib/i18n/context";
+import type { SupportedLanguage } from "@/lib/i18n/config";
 
 /**
- * The Health Library reading language (English / हिंदी / मराठी). A browser-local preference:
- * it is only sent as `lang=` with library requests, separate from the rest of the app's language.
+ * The Health Library reading language. It follows the app's language (the one a patient sets in
+ * Settings); the switcher on the library pages only overrides it for this visit. The override is
+ * not persisted, so there is still one stored language preference.
  */
 interface LibraryLanguageState {
-  language: HealthLibraryLanguage;
-  setLanguage: (language: HealthLibraryLanguage) => void;
+  /** Chosen on a library page; null follows the app's language. */
+  override: SupportedLanguage | null;
+  setOverride: (language: SupportedLanguage | null) => void;
 }
 
-export const useLibraryLanguageStore = create<LibraryLanguageState>()(
-  persist(
-    (set) => ({
-      language: "en",
-      setLanguage: (language) => {
-        if (language === "en" || language === "hi" || language === "mr") set({ language });
-      },
-    }),
-    {
-      name: "health-library-language",
-      storage: createJSONStorage(() => localStorage),
-      version: 1,
-    },
-  ),
-);
+export const useLibraryLanguageStore = create<LibraryLanguageState>()((set) => ({
+  override: null,
+  setOverride: (override) => set({ override }),
+}));
 
-/** The reading language (English until the stored choice has loaded). */
-export const useLibraryLanguage = (): HealthLibraryLanguage => useLibraryLanguageStore((state) => state.language);
+/** The reading language: the library override when one was picked, else the app's language. */
+export const useLibraryLanguage = (): SupportedLanguage => {
+  const { language } = useLanguage();
+  const override = useLibraryLanguageStore((state) => state.override);
+  return override ?? language;
+};

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   EmptyBlock,
-  FilterChips,
   PageHead,
   SearchBox,
   SegTabs,
@@ -80,8 +79,6 @@ export interface PatientLibraryViewProps {
   shelves: LibraryShelf[];
   /** Set on a shelf tab or while searching; the overview is hidden then. */
   listing: LibraryListing | null;
-  /** Opens a topic (category) page from the chip row. */
-  onTopicSelect: (name: string) => void;
 }
 
 const TOPIC_PREVIEW = 8;
@@ -385,7 +382,6 @@ export function PatientLibraryView({
   topics,
   shelves,
   listing,
-  onTopicSelect,
 }: PatientLibraryViewProps) {
   return (
     <>
@@ -406,20 +402,6 @@ export function PatientLibraryView({
       />
 
       <SegTabs options={tabs} value={tab} onChange={onTabChange} ariaLabel="Library shelves" />
-
-      {topics.length > 1 ? (
-        <FilterChips
-          options={[
-            { value: "", label: "All topics" },
-            ...topics.map((topic) => ({ value: topic.name, label: topic.label, count: topic.count })),
-          ]}
-          value=""
-          onChange={(name) => {
-            if (name) onTopicSelect(name);
-          }}
-          ariaLabel="Topics"
-        />
-      ) : null}
 
       {listing ? (
         <Listing tab={tab} listing={listing} />

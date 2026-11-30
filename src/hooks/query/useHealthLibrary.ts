@@ -6,6 +6,7 @@ import { useQueryData } from "../core/useQueryData";
 import { useAuth } from "../auth/useAuth";
 import { useAuthStore } from "@/stores/auth.store";
 import { useLibraryLanguage } from "@/stores/library-language.store";
+import { pendingRefetch } from "@/app/(dashboard)/patient/library/_components/library.language";
 import {
   fetchHealthLibraryCategories,
   fetchHealthLibraryOverview,
@@ -54,14 +55,6 @@ export const healthLibraryKeys = {
   categories: (clinicId: string | undefined, lang?: HealthLibraryLanguage) =>
     ["healthLibrary", "categories", clinicId, lang ?? null] as const,
 };
-
-/** A post whose translation is still being made comes back as PENDING: look again shortly. */
-const PENDING_RETRY_MS = 20 * 1000;
-const MAX_PENDING_RETRIES = 6;
-const pendingRefetch = (posts: ReadonlyArray<HealthLibraryPost | null | undefined>, updates: number) =>
-  updates <= MAX_PENDING_RETRIES && posts.some((post) => post?.translationStatus === "PENDING")
-    ? PENDING_RETRY_MS
-    : false;
 
 export type UseHealthLibraryOptions = {
   enabled?: boolean;
