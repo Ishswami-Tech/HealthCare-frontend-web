@@ -14,6 +14,8 @@ export interface LocalizedProfileEntry {
   name?: string | undefined;
   headline?: string | undefined;
   highlights?: LocalizedProfileHighlight[] | undefined;
+  /** What the doctor treats or offers, shown as tags (display only; not billing services). */
+  services?: string[] | undefined;
 }
 
 export type LocalizedProfile = Partial<Record<LocalizedProfileLocale, LocalizedProfileEntry>>;
@@ -22,6 +24,25 @@ export interface LocalizedDoctorText {
   name?: string | undefined;
   headline?: string | undefined;
   highlights: LocalizedProfileHighlight[];
+  services: string[];
+}
+
+/**
+ * Non-empty labels without case-insensitive repeats, in order. Whitespace is collapsed and
+ * trimmed the same way the server normalises localizedProfile text.
+ */
+export function uniqueLabels(values: readonly unknown[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const label = value.replace(/\s+/g, " ").trim();
+    const key = label.toLowerCase();
+    if (!label || seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+  }
+  return out;
 }
 
 const clean = (value: unknown): string | undefined => {
@@ -42,10 +63,11 @@ function normalizeEntry(raw: unknown): LocalizedProfileEntry | null {
         return [{ ...(icon ? { icon } : {}), text }];
       })
     : [];
+  const services = Array.isArray(entry.services) ? uniqueLabels(entry.services) : [];
   const name = clean(entry.name);
   const headline = clean(entry.headline);
-  if (!name && !headline && highlights.length === 0) return null;
-  return { name, headline, highlights };
+  if (!name && !headline && highlights.length === 0 && services.length === 0) return null;
+  return { name, headline, highlights, services };
 }
 
 /** Requested locale, then English, then the first language that has content, else null. */
@@ -63,14 +85,19 @@ export function pickLocalizedProfile(
   return null;
 }
 
-/** The doctor's name, headline and highlight lines for the current language. */
+/** The doctor's name, headline, highlight lines and services for the current language. */
 export function toLocalizedDoctorText(
   profile: unknown,
   locale: string | null | undefined,
 ): LocalizedDoctorText | null {
   const entry = pickLocalizedProfile(profile, locale);
   if (!entry) return null;
-  return { name: entry.name, headline: entry.headline, highlights: entry.highlights ?? [] };
+  return {
+    name: entry.name,
+    headline: entry.headline,
+    highlights: entry.highlights ?? [],
+    services: entry.services ?? [],
+  };
 }
 
 /** Name for a doctor card: the localized name when there is one, else the formatted fallback. */

@@ -12,7 +12,6 @@ import { formatSlotLabel } from "./format";
 import type {
   BookingDay,
   BookingDoctorInfo,
-  BookingHoursRow,
   BookingLayout,
   BookingLiveSync,
   BookingMode,
@@ -27,8 +26,8 @@ export interface BookingSlotStepViewProps {
   doctor: BookingDoctorInfo | null;
   /** The doctor is still being resolved: a skeleton instead of "No doctor selected". */
   doctorLoading?: boolean | undefined;
-  /** Rows of the "Clinic timings" card (page layout). */
-  hours?: BookingHoursRow[] | undefined;
+  /** The picked day's hours ("2:00 PM – 5:00 PM"), shown beside "Available slots". */
+  dayHours?: { label: string; openNow: boolean } | null | undefined;
   /** Date strip above the slots (page layout). */
   dateStrip?:
     | { days: BookingDay[]; selected?: Date | undefined; monthLabel: string; onSelect: (date: Date) => void }
@@ -108,6 +107,26 @@ function DateLiveSyncTitle({ liveSync }: { liveSync?: BookingLiveSync | null }) 
         <Icon className="size-3" aria-hidden="true" />
         {label}
       </span>
+    </span>
+  );
+}
+
+/** The picked day's consultation hours, with a visible "Open now" while the clinic is open. */
+function DayHoursPill({ hours }: { hours: { label: string; openNow: boolean } }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+        hours.openNow
+          ? "bg-[#ecfdf5] text-[#065f46] dark:bg-emerald-950/30 dark:text-emerald-300"
+          : "bg-[#f1f5f9] text-ink-soft dark:bg-well",
+      )}
+      data-testid="booking-day-hours"
+    >
+      <Clock className="size-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+      <span className="sr-only">Consultation hours </span>
+      {hours.label}
+      {hours.openNow ? <span className="font-bold"> · Open now</span> : null}
     </span>
   );
 }
@@ -202,7 +221,7 @@ function SlotStepPage({
   mode,
   doctor,
   doctorLoading = false,
-  hours = [],
+  dayHours,
   dateStrip,
   dateShort,
   dateLong,
@@ -226,12 +245,7 @@ function SlotStepPage({
   const firstOpenSlot =
     periods.flatMap((period) => period.slots).find((slot) => !slot.unavailable)?.value ?? "";
   return (
-    <BookingDoctorPage
-      doctor={doctor}
-      doctorLoading={doctorLoading}
-      hours={hours}
-      hoursTag={isVideo && videoWindow ? "Video" : undefined}
-    >
+    <BookingDoctorPage doctor={doctor} doctorLoading={doctorLoading}>
         <section className="flex flex-col gap-2">
           <SectionTitle title="Consultation type" className="[&_h2]:text-sm" />
           <div className="flex min-h-[56px] items-center gap-2.5 rounded-xl border-2 border-brand bg-mint-soft px-3 py-2.5">
@@ -263,7 +277,8 @@ function SlotStepPage({
             title="Available slots"
             action={
               selectedSlot ? (
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center justify-end gap-2">
+                  {dayHours ? <DayHoursPill hours={dayHours} /> : null}
                   <BookingSelectedSlotPill
                     periods={periods}
                     slot={selectedSlot}
@@ -271,6 +286,8 @@ function SlotStepPage({
                   />
                   <ClearSlotButton onClear={onClearSlot}>Clear</ClearSlotButton>
                 </span>
+              ) : dayHours ? (
+                <DayHoursPill hours={dayHours} />
               ) : undefined
             }
             className="[&_h2]:text-sm"
