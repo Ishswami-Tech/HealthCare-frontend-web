@@ -84,6 +84,8 @@ export interface HealthLibraryCategory {
   name: string;
   /** Name in the requested language. */
   label: string;
+  /** Names per language as the clinic set them (English falls back to `name`). */
+  names?: Partial<Record<HealthLibraryLanguage, string>>;
   sortOrder: number;
   postCount: number;
 }
