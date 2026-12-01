@@ -1,9 +1,12 @@
 /**
  * Payment bridge helpers (pure, no React / no env access, so they are unit-testable).
  *
- * The bridge is an optional hand-off to a separately hosted payment page. It is used ONLY when
- * NEXT_PUBLIC_PAYMENT_BRIDGE_URL is set explicitly; otherwise the in-app checkout runs. It is
- * also never used when this app talks to a local backend but the bridge lives on a public host:
+ * The bridge is the hand-off to the separately hosted payment page (the ishswami domain, the one
+ * registered with the payment providers). A build that talks to a deployed backend must ALWAYS pay
+ * through it: opening the gateway from this app's own origin is rejected by the provider (Cashfree:
+ * "domain is not enabled or approved"), so such a build never falls back to the in-app checkout
+ * (see isPaymentBridgeRequired). The in-app checkout only serves local development: the bridge is
+ * never used when this app talks to a local backend but the bridge lives on a public host, since
  * that bridge would open a local (sandbox) order against a deployed site and fail.
  */
 
@@ -62,6 +65,20 @@ export function resolvePaymentBridgeBaseUrl(
   }
   return bridge.toString().replace(/\/+$/u, "");
 }
+
+/**
+ * True when payments must go through the bridge and may never fall back to the in-app checkout:
+ * whenever this build talks to a deployed (non-local) backend.
+ * @param apiBaseUrl the backend base URL this build talks to
+ */
+export function isPaymentBridgeRequired(apiBaseUrl: string | undefined): boolean {
+  const api = parseUrl(apiBaseUrl ?? "");
+  return api !== null && !isLocalHostname(api.hostname);
+}
+
+/** Shown when a payment cannot go through the bridge in a build that requires it. */
+export const PAYMENT_BRIDGE_UNAVAILABLE_MESSAGE =
+  "Online payment could not be started. Please try again in a moment, or pay at the clinic.";
 
 /** Reads the Cashfree mode the backend minted the order in, when it said so. */
 export function readIntentCashfreeMode(

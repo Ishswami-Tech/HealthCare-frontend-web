@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildPaymentBridgeLaunchUrl,
+  isPaymentBridgeRequired,
   readIntentCashfreeMode,
   resolvePaymentBridgeBaseUrl,
   sanitizeBridgePayload,
@@ -86,5 +87,23 @@ describe("sanitizeBridgePayload", () => {
       environment: undefined,
     });
     assert.deepEqual(result, { clinicId: "c1", amount: 100 });
+  });
+});
+
+describe("isPaymentBridgeRequired", () => {
+  it("is required for a deployed backend, so the in-app checkout is never used there", () => {
+    assert.equal(isPaymentBridgeRequired("https://backend-service-v1.ishswami.in/api/v1"), true);
+    assert.equal(isPaymentBridgeRequired("backend-service-v1.ishswami.in"), true);
+  });
+
+  it("is not required for a local development backend", () => {
+    assert.equal(isPaymentBridgeRequired("http://localhost:8088/api/v1"), false);
+    assert.equal(isPaymentBridgeRequired("http://127.0.0.1:8088"), false);
+    assert.equal(isPaymentBridgeRequired("http://api.healthcare.test"), false);
+  });
+
+  it("is not required when no backend URL is known", () => {
+    assert.equal(isPaymentBridgeRequired(undefined), false);
+    assert.equal(isPaymentBridgeRequired(""), false);
   });
 });
