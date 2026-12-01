@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  draftServicesError,
+  localizedProfileOfDoctor,
   parseServicesText,
   servicesTextError,
   toLocalizedProfileDraft,
@@ -42,5 +44,30 @@ describe("localized profile services", () => {
     const message = servicesTextError("😀".repeat(61)) ?? "";
     assert.match(message, /at most 60/);
     assert.ok(!message.includes("\uFFFD") && Array.from(message).every((ch) => ch.length <= 2));
+  });
+});
+
+describe("admin public profile editor", () => {
+  it("reads localizedProfile from the doctor response, with or without envelopes", () => {
+    const profile = { en: { headline: "Specialist" } };
+    const user = { id: "u1", doctor: { id: "d1", localizedProfile: profile } };
+    assert.deepEqual(localizedProfileOfDoctor(user), profile);
+    assert.deepEqual(localizedProfileOfDoctor({ success: true, data: user }), profile);
+    assert.deepEqual(localizedProfileOfDoctor({ data: { success: true, data: user } }), profile);
+    assert.deepEqual(localizedProfileOfDoctor({ localizedProfile: profile }), profile);
+  });
+
+  it("gives undefined when the doctor has no public profile yet", () => {
+    assert.equal(localizedProfileOfDoctor({ id: "u1", doctor: { id: "d1", localizedProfile: null } }), undefined);
+    assert.equal(localizedProfileOfDoctor(null), undefined);
+    assert.equal(localizedProfileOfDoctor("x"), undefined);
+    assert.deepEqual(toLocalizedProfileDraft(localizedProfileOfDoctor(null)), toLocalizedProfileDraft(undefined));
+  });
+
+  it("names the language of the first services problem", () => {
+    const draft = toLocalizedProfileDraft(undefined);
+    assert.equal(draftServicesError(draft), null);
+    draft.hi.services = "x".repeat(61);
+    assert.match(draftServicesError(draft) ?? "", /^हिंदी: Each service can be at most 60 characters/);
   });
 });

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, Eye, FilePen, History, MapPin, Minus, ShieldCheck, UserCog } from "lucide-react";
+import { Check, Eye, FilePen, Globe, History, MapPin, Minus, ShieldCheck, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   ChoiceChip,
@@ -21,6 +21,7 @@ import {
   TbdPage,
 } from "@/components/tbd";
 import { AssignRoleModal } from "@/components/clinic/AssignRoleModal";
+import { DoctorPublicProfileDialog } from "@/app/(dashboard)/doctor/profile/_components/DoctorPublicProfileDialog";
 import { LeaveDecisionCard, leaveRangeLabel } from "@/components/clinic-admin/LeaveDecisionCard";
 import { MATRIX_ROLES, MATRIX_ROWS, matrixLevel, type MatrixLevel, type MatrixRole } from "@/components/clinic-admin/roles-matrix.logic";
 import { roleLabel } from "@/components/billing/staff/billing.logic";
@@ -52,6 +53,7 @@ export default function CaStaffDetailPage() {
   const activity = useClinicAudit({ entityId: userId, limit: 10 }, Boolean(userId));
   const [locationId, setLocationId] = useState("");
   const [roleOpen, setRoleOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     if (currentLocation.data) setLocationId(currentLocation.data);
@@ -99,7 +101,11 @@ export default function CaStaffDetailPage() {
           <Button variant="outline" size="md" onClick={() => setRoleOpen(true)}>
             <UserCog aria-hidden="true" /> Change role or deactivate
           </Button>
-        ) : null
+        ) : (
+          <Button variant="outline" size="md" onClick={() => setProfileOpen(true)}>
+            <Globe aria-hidden="true" /> Edit public profile
+          </Button>
+        )
       }
     >
       <div className="grid grid-cols-3 gap-3">
@@ -217,6 +223,13 @@ export default function CaStaffDetailPage() {
           currentUserRole={Role.CLINIC_ADMIN}
           clinicId={clinicId || undefined}
           onSuccess={() => void member.refetch()}
+        />
+      ) : null}
+      {m.role === Role.DOCTOR ? (
+        <DoctorPublicProfileDialog
+          doctorUserId={profileOpen ? userId : null}
+          doctorName={m.name}
+          onClose={() => setProfileOpen(false)}
         />
       ) : null}
     </TbdPage>

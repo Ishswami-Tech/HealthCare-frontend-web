@@ -92,3 +92,29 @@ export function toLocalizedProfilePayload(draft: LocalizedProfileDraft): Localiz
   }
   return Object.keys(payload).length > 0 ? payload : null;
 }
+
+/** The first services problem in any language, named by its tab ("हिंदी: At most 20 services."). */
+export function draftServicesError(draft: LocalizedProfileDraft): string | null {
+  for (const { code, label } of PROFILE_LANGUAGES) {
+    const error = servicesTextError(draft[code].services);
+    if (error) return `${label}: ${error}`;
+  }
+  return null;
+}
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+
+/**
+ * `localizedProfile` from a GET /doctors/:userId response: the User with its `doctor` record,
+ * possibly inside a `{ data }` envelope. Undefined when the response has none.
+ */
+export function localizedProfileOfDoctor(response: unknown): unknown {
+  let record = asRecord(response);
+  // The API client and the server may each wrap the body once.
+  for (let depth = 0; record && depth < 2 && !("doctor" in record) && asRecord(record.data); depth += 1) {
+    record = asRecord(record.data);
+  }
+  if (!record) return undefined;
+  return asRecord(record.doctor)?.localizedProfile ?? record.localizedProfile;
+}
