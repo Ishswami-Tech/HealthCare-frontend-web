@@ -24,6 +24,8 @@ import { useCurrentClinicId } from "@/hooks/query/useClinics";
 import { formatAmountFromMinorUnits } from "@/lib/utils";
 import {
   buildPaymentBridgeLaunchUrl as buildBridgeLaunchUrl,
+  isPaymentBridgeRequired,
+  PAYMENT_BRIDGE_UNAVAILABLE_MESSAGE,
   readIntentCashfreeMode,
   resolvePaymentBridgeBaseUrl,
   sanitizeBridgePayload,
@@ -313,6 +315,9 @@ export function PaymentButton({
     APP_CONFIG.PAYMENT.BRIDGE_URL,
     APP_CONFIG.API.BASE_URL,
   );
+  // A build that talks to a deployed backend never bypasses the bridge: the gateway rejects
+  // checkouts opened from this app's own origin (only the bridge's domain is registered).
+  const paymentBridgeRequired = isPaymentBridgeRequired(APP_CONFIG.API.BASE_URL);
 
   const invalidateSuccessfulPaymentQueries = () => {
     BILLING_QUERY_KEYS.forEach((queryKey) => {
@@ -965,6 +970,9 @@ export function PaymentButton({
     if (bridgeLaunched) {
       return;
     }
+    if (paymentBridgeRequired) {
+      throw new Error(PAYMENT_BRIDGE_UNAVAILABLE_MESSAGE);
+    }
 
     const redirectUrl =
       (paymentIntent?.gatewayRedirectUrl as string) ||
@@ -1046,6 +1054,14 @@ export function PaymentButton({
         )
       ) {
         return;
+      }
+      if (paymentBridgeRequired) {
+        // Never open the gateway from this origin (see paymentBridgeRequired).
+        console.debug("[PaymentButton] Payment bridge unavailable; not falling back", {
+          bridgeConfigured: Boolean(paymentBridgeUrl),
+          provider: usedProvider,
+        });
+        throw new Error(PAYMENT_BRIDGE_UNAVAILABLE_MESSAGE);
       }
 
       switch (usedProvider) {

@@ -310,7 +310,12 @@ export const APP_CONFIG = {
   PAYMENT: {
     // Opt-in only: no implicit production default. Without an explicit value the in-app
     // checkout runs (a local `next build && next start` used to jump to the live bridge).
-    BRIDGE_URL: env.NEXT_PUBLIC_PAYMENT_BRIDGE_URL?.trim() || '',
+    // Read as the literal `process.env.NEXT_PUBLIC_PAYMENT_BRIDGE_URL`: Next.js only inlines
+    // NEXT_PUBLIC_* values written that way. `env` above is parsed from the `process.env` object,
+    // which is empty in the browser bundle, so `env.NEXT_PUBLIC_PAYMENT_BRIDGE_URL` was always
+    // undefined there: every web payment skipped the bridge and opened Cashfree from the app's
+    // own origin, which Cashfree rejects ("domain is not enabled or approved").
+    BRIDGE_URL: process.env.NEXT_PUBLIC_PAYMENT_BRIDGE_URL?.trim() || '',
   },
   
   // ============================================
