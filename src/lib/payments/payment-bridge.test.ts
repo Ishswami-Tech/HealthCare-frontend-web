@@ -92,8 +92,8 @@ describe("sanitizeBridgePayload", () => {
 
 describe("isPaymentBridgeRequired", () => {
   it("is required for a deployed backend, so the in-app checkout is never used there", () => {
-    assert.equal(isPaymentBridgeRequired("https://backend-service-v1.ishswami.in/api/v1"), true);
-    assert.equal(isPaymentBridgeRequired("backend-service-v1.ishswami.in"), true);
+    assert.equal(isPaymentBridgeRequired("https://api.example.com/api/v1"), true);
+    assert.equal(isPaymentBridgeRequired("api.example.com"), true);
   });
 
   it("is not required for a local development backend", () => {
