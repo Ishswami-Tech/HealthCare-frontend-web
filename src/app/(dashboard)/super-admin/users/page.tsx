@@ -29,7 +29,8 @@ import { useClinics } from "@/hooks/query/useClinics";
 import { useWebSocketQuerySync } from "@/hooks/realtime/useRealTimeQueries";
 import { ConnectionStatusIndicator as WebSocketStatusIndicator } from "@/components/common/StatusIndicator";
 import { AssignRoleModal } from "@/components/clinic/AssignRoleModal";
-import { Loader2, Users, Plus, Search, Edit, Trash2, UserCheck, UserX, Mail, Phone, MapPin, AlertCircle, ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
+import { DoctorPublicProfileDialog } from "@/app/(dashboard)/doctor/profile/_components/DoctorPublicProfileDialog";
+import { Loader2, Users, Plus, Search, Edit, Globe, Trash2, UserCheck, UserX, Mail, Phone, MapPin, AlertCircle, ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
 import { showSuccessToast, showErrorToast, TOAST_IDS } from "@/hooks/utils/use-toast";
 import { Role } from "@/types/auth.types";
 import { formatDateInIST } from "@/lib/utils/date-time";
@@ -120,6 +121,7 @@ type SuperAdminUsersState = {
   createOpen: boolean;
   showCreateAdditionalDetails: boolean;
   editUser: UserRow | null;
+  profileUser: UserRow | null;
   createForm: CreateUserForm;
 };
 
@@ -130,6 +132,7 @@ type SuperAdminUsersAction =
   | { type: "setCreateOpen"; value: boolean }
   | { type: "setShowCreateAdditionalDetails"; value: boolean }
   | { type: "setEditUser"; value: UserRow | null }
+  | { type: "setProfileUser"; value: UserRow | null }
   | { type: "setCreateForm"; value: CreateUserForm }
   | { type: "updateCreateForm"; value: Partial<CreateUserForm> }
   | { type: "resetCreateForm" };
@@ -141,6 +144,7 @@ const initialSuperAdminUsersState: SuperAdminUsersState = {
   createOpen: false,
   showCreateAdditionalDetails: false,
   editUser: null,
+  profileUser: null,
   createForm: defaultCreateUserForm(),
 };
 
@@ -161,6 +165,8 @@ function superAdminUsersReducer(
       return { ...state, showCreateAdditionalDetails: action.value };
     case "setEditUser":
       return { ...state, editUser: action.value };
+    case "setProfileUser":
+      return { ...state, profileUser: action.value };
     case "setCreateForm":
       return { ...state, createForm: action.value };
     case "updateCreateForm":
@@ -187,6 +193,7 @@ export default function SuperAdminUsers() {
       createOpen,
       showCreateAdditionalDetails,
       editUser,
+      profileUser,
       createForm,
     },
     dispatch,
@@ -199,6 +206,7 @@ export default function SuperAdminUsers() {
   const setShowCreateAdditionalDetails = (value: boolean) =>
     dispatch({ type: "setShowCreateAdditionalDetails", value });
   const setEditUser = (value: UserRow | null) => dispatch({ type: "setEditUser", value });
+  const setProfileUser = (value: UserRow | null) => dispatch({ type: "setProfileUser", value });
   const setCreateForm = (value: CreateUserForm) => dispatch({ type: "setCreateForm", value });
   const updateCreateForm = (value: Partial<CreateUserForm>) =>
     dispatch({ type: "updateCreateForm", value });
@@ -387,6 +395,17 @@ export default function SuperAdminUsers() {
             <Button variant="outline" size="sm" onClick={() => setEditUser(row.original)}>
               <Edit className="size-4" />
             </Button>
+            {row.original.role === Role.DOCTOR ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setProfileUser(row.original)}
+                aria-label={`Public profile of ${row.original.name}`}
+                title="Public profile"
+              >
+                <Globe className="size-4" />
+              </Button>
+            ) : null}
             <Button variant="outline" size="sm" onClick={() => handleDeleteUser(row.original)} disabled={deleteUserMutation.isPending}>
               <Trash2 className="size-4" />
             </Button>
@@ -753,6 +772,12 @@ export default function SuperAdminUsers() {
         currentUserRole={Role.SUPER_ADMIN}
         clinicId={undefined}
         onSuccess={() => setEditUser(null)}
+      />
+
+      <DoctorPublicProfileDialog
+        doctorUserId={profileUser?.id ?? null}
+        doctorName={profileUser?.name ?? ""}
+        onClose={() => setProfileUser(null)}
       />
     </div>
   );

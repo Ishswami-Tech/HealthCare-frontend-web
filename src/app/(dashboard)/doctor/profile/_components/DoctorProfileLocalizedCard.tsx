@@ -16,15 +16,30 @@ import {
   type ProfileLanguageCode,
 } from "./doctor-profile-localized";
 
-interface DoctorProfileLocalizedCardProps {
+interface LocalizedProfileFieldsProps {
   value: LocalizedProfileDraft;
   onChange: (next: LocalizedProfileDraft) => void;
+  /** Whose booking card the hints talk about: "your" for the doctor, "the doctor's" for an admin. */
+  owner?: string;
 }
 
 const MAX_HIGHLIGHTS = 20;
 
 /** Public profile text patients see in their own language (name, headline, services and highlight lines). */
-export function DoctorProfileLocalizedCard({ value, onChange }: DoctorProfileLocalizedCardProps) {
+export function DoctorProfileLocalizedCard({ value, onChange }: Omit<LocalizedProfileFieldsProps, "owner">) {
+  return (
+    <ProfileCard
+      icon={Globe}
+      title="Public profile (English / हिंदी / मराठी)"
+      description="Patients see this on your booking card in the language they use. Empty languages fall back to English."
+    >
+      <LocalizedProfileFields value={value} onChange={onChange} />
+    </ProfileCard>
+  );
+}
+
+/** The language tabs and fields of the public profile, without the card around them. */
+export function LocalizedProfileFields({ value, onChange, owner = "your" }: LocalizedProfileFieldsProps) {
   const [active, setActive] = useState<ProfileLanguageCode>("en");
   const group = value[active];
   const servicesError = servicesTextError(group.services);
@@ -38,11 +53,7 @@ export function DoctorProfileLocalizedCard({ value, onChange }: DoctorProfileLoc
     });
 
   return (
-    <ProfileCard
-      icon={Globe}
-      title="Public profile (English / हिंदी / मराठी)"
-      description="Patients see this on your booking card in the language they use. Empty languages fall back to English."
-    >
+    <>
       <div role="tablist" aria-label="Profile language" className="flex flex-wrap gap-2">
         {PROFILE_LANGUAGES.map(({ code, label }) => (
           <button
@@ -94,7 +105,7 @@ export function DoctorProfileLocalizedCard({ value, onChange }: DoctorProfileLoc
             id={`localized-services-${active}-hint`}
             className={cn("text-xs", servicesError ? "text-destructive" : "text-ink-muted")}
           >
-            {servicesError ?? "Shown as tags on your booking card, after the clinic's services."}
+            {servicesError ?? `Shown as tags on ${owner} booking card, after the clinic's services.`}
           </span>
         </ProfileField>
       </div>
@@ -142,6 +153,6 @@ export function DoctorProfileLocalizedCard({ value, onChange }: DoctorProfileLoc
           </Button>
         </div>
       </div>
-    </ProfileCard>
+    </>
   );
 }
