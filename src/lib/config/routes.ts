@@ -25,6 +25,8 @@ const PUBLIC_ROUTE_PATHS = [
   '/disclaimer',
   '/payment/callback',
   '/drdeshmukh',
+  // Short link to the Android app (also /app/qr, /app/whatsapp, /app/web).
+  '/app',
   '/data-deletion',
   '/email/unsubscribe',
   '/auth/login',
