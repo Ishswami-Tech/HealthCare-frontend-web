@@ -15,7 +15,8 @@ async function fetchPreview(service: ServiceItem): Promise<[string, LinkPreview]
     return null;
   }
 
-  const response = await fetch(`/api/link-preview?url=${encodeURIComponent(href)}`, { cache: "no-store" });
+  // Default caching: the route's Cache-Control lets the browser reuse a preview for an hour.
+  const response = await fetch(`/api/link-preview?url=${encodeURIComponent(href)}`);
   if (!response.ok) {
     return null;
   }

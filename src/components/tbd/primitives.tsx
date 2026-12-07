@@ -323,7 +323,12 @@ export function PageHead({
   );
 }
 
-/** Card heading: title on the left, one action on the right. */
+/**
+ * Card heading: title on the left, one action on the right. The title keeps at least 8rem beside
+ * the action (a long title wraps its text there, as before); when even that does not fit (phones,
+ * an action with several pills), the action moves onto its own line below the title and wraps
+ * inside itself, instead of crushing the title to one letter per line.
+ */
 export function SectionTitle({
   title,
   description,
@@ -340,8 +345,8 @@ export function SectionTitle({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4", className)}>
-      <div className="flex min-w-0 flex-col gap-1">
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2", className)}>
+      <div className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
         <div className="flex items-center gap-2">
           {Icon ? <Icon className="size-[18px] shrink-0 text-brand" strokeWidth={2.2} aria-hidden="true" /> : null}
           <h2 className="m-0 text-base font-bold text-ink">{title}</h2>
@@ -353,7 +358,7 @@ export function SectionTitle({
         </div>
         {description ? <p className="m-0 text-[13px] text-ink-muted">{description}</p> : null}
       </div>
-      {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+      {action ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{action}</div> : null}
     </div>
   );
 }

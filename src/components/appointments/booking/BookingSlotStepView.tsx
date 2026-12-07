@@ -277,7 +277,7 @@ function SlotStepPage({
             title="Available slots"
             action={
               selectedSlot ? (
-                <span className="flex flex-wrap items-center justify-end gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   {dayHours ? <DayHoursPill hours={dayHours} /> : null}
                   <BookingSelectedSlotPill
                     periods={periods}
