@@ -1,8 +1,15 @@
 import { MetadataRoute } from 'next';
+import { headers } from 'next/headers';
 import { baseSEO } from '@/lib/config/seo';
+import { isIndexableHost } from '@/lib/seo/indexable-host';
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
   const baseUrl = baseSEO.siteUrl;
+
+  // Pre-prod, the server IP and Temps preview names serve the same app: keep crawlers out of them.
+  if (!isIndexableHost(await headers(), baseUrl)) {
+    return { rules: { userAgent: '*', disallow: '/' } };
+  }
 
   return {
     rules: [
