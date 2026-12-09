@@ -27,6 +27,8 @@ import {
   buildContentSecurityPolicy,
   PERMISSIONS_POLICY_VALUE,
 } from "./lib/config/csp";
+import { baseSEO } from "@/lib/config/seo";
+import { isIndexableHost, NOINDEX_ROBOTS_HEADER } from "@/lib/seo/indexable-host";
 
 /** Next.js server action IDs are hex strings (42 characters in Next 16). */
 const SERVER_ACTION_ID_PATTERN = /^[0-9a-fA-F]{40,64}$/;
@@ -217,6 +219,10 @@ function applySecurityHeaders(
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Permissions-Policy", PERMISSIONS_POLICY_VALUE);
+  // Only the canonical address (www) is indexed; pre-prod, the server IP and preview names are not.
+  if (!isIndexableHost(request.headers, baseSEO.siteUrl)) {
+    response.headers.set("X-Robots-Tag", NOINDEX_ROBOTS_HEADER);
+  }
   if (enforceHttps) {
     response.headers.set(
       "Strict-Transport-Security",
