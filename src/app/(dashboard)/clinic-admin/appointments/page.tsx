@@ -27,6 +27,7 @@ import { DashboardPageHeader, DashboardPageShell } from "@/components/dashboard/
 import { cn } from "@/lib/utils";
 import { formatDateKeyInIST } from "@/lib/utils/date-time";
 import { appointmentStatusLabel, visitTypeLabel } from "@/components/tbd";
+import { Button } from "@/components/ui/button";
 
 type ClinicAppointment = {
   id: string;
@@ -106,7 +107,9 @@ export default function ClinicAdminAppointmentsPage() {
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const dateRange = useMemo(() => dateRangeFor(dateFilter), [dateFilter]);
 
-  const { data, isPending, refetch } = useAppointments({ limit: 100, ...dateRange });
+  const { data, isPending, error, refetch } = useAppointments({ limit: 100, ...dateRange });
+  // A failed load must not read as "0 appointments": say so and offer a retry.
+  const loadFailed = !isPending && Boolean(error) && !data;
   const appointments: ClinicAppointment[] = useMemo(
     () => ((data as { appointments?: unknown[] } | undefined)?.appointments ?? []) as ClinicAppointment[],
     [data]
@@ -130,7 +133,9 @@ export default function ClinicAdminAppointmentsPage() {
     });
   }, [appointments, searchTerm, statusFilter]);
 
-  const headerMeta = `${currentClinic?.name || "Your clinic"} • ${appointments.length} appointments`;
+  const headerMeta = loadFailed
+    ? `${currentClinic?.name || "Your clinic"} • appointments could not be loaded`
+    : `${currentClinic?.name || "Your clinic"} • ${appointments.length} appointments`;
 
   const columns: ColumnDef<ClinicAppointment>[] = [
     {
@@ -329,12 +334,29 @@ export default function ClinicAdminAppointmentsPage() {
       <DataTable
         columns={columns}
         data={filteredAppointments}
-        emptyMessage={isPending ? "Loading appointments..." : "No appointments matching your filters"}
+        emptyMessage={
+          isPending
+            ? "Loading appointments..."
+            : loadFailed
+              ? "Appointments could not be loaded. Use Retry to try again."
+              : "No appointments matching your filters"
+        }
         pageSize={10}
         toolbar={
           <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
             {isPending && <Loader2 className="size-3.5 animate-spin" />}
-            Showing {filteredAppointments.length} of {appointments.length} appointments
+            {loadFailed ? (
+              <>
+                <span className="text-destructive">Appointments could not be loaded.</span>
+                <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => void refetch()}>
+                  Retry
+                </Button>
+              </>
+            ) : (
+              <>
+                Showing {filteredAppointments.length} of {appointments.length} appointments
+              </>
+            )}
           </div>
         }
       />
